@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(powershell -command \"Get-Content 'C:\\\\Users\\\\WINDOWS\\\\OneDrive\\\\Desktop\\\\mardy\\\\testergraph.report.2026.05.14.csv' -Encoding Unicode | Select-Object -Last 20\")",
+      "Bash(powershell -command ' *)",
+      "Bash(ls \"C:\\\\Users\\\\WINDOWS\\\\OneDrive\\\\Desktop\")",
+      "Read(//c/Users/WINDOWS/OneDrive/Desktop/**)",
+      "Bash(python -)",
+      "Bash(git commit *)",
+      "Bash(git branch *)"
+    ]
+  }
+}

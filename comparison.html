@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Strategy Comparison — Martingale vs Supertrend</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d1117;
+    color: #e6edf3;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    padding-bottom: 48px;
+  }
+
+  nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 32px;
+    background: #161b22;
+    border-bottom: 1px solid #30363d;
+    margin-bottom: 32px;
+  }
+  .nav-logo { font-size: 15px; font-weight: 700; color: #ffd700; letter-spacing: 0.5px; }
+  .nav-sep { color: #30363d; margin: 0 4px; }
+  .nav-links { display: flex; gap: 4px; margin-left: auto; }
+  .nav-link {
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #8b949e;
+    text-decoration: none;
+    transition: background 0.15s, color 0.15s;
+  }
+  .nav-link:hover { background: #21262d; color: #e6edf3; }
+  .nav-link.active { background: #21262d; color: #f0f6fc; }
+  .nav-vr { color: #30363d; padding: 0 2px; font-size: 14px; line-height: 1; }
+  .nav-ea { font-size: 10px; font-weight: 600; color: #484f58; text-transform: uppercase; letter-spacing: 0.6px; padding: 0 4px; user-select: none; }
+
+  .page { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+  .page-header { margin-bottom: 28px; }
+  .page-header h1 { font-size: 24px; font-weight: 700; color: #f0f6fc; margin-bottom: 4px; }
+  .page-header p { font-size: 13px; color: #8b949e; }
+
+  .section-title {
+    font-size: 12px; font-weight: 600; color: #8b949e;
+    text-transform: uppercase; letter-spacing: 0.8px;
+    margin: 28px 0 12px;
+    padding-bottom: 8px; border-bottom: 1px solid #21262d;
+  }
+
+  .green  { color: #3fb950; }
+  .red    { color: #f85149; }
+  .yellow { color: #ffd700; }
+  .blue   { color: #58a6ff; }
+  .purple { color: #bc8cff; }
+
+  /* ── SIDE-BY-SIDE PANELS ── */
+  .cmp-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 680px) { .cmp-grid { grid-template-columns: 1fr; } }
+
+  .cmp-panel {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .cmp-panel-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #21262d;
+  }
+  .cmp-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .cmp-panel-title { font-size: 15px; font-weight: 700; color: #f0f6fc; }
+  .cmp-panel-sub { font-size: 11px; color: #8b949e; margin-left: auto; }
+
+  .cmp-kpi-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .cmp-kpi {
+    background: #0d1117;
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .cmp-kpi-label { font-size: 10px; color: #8b949e; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .cmp-kpi-value { font-size: 17px; font-weight: 700; line-height: 1.2; }
+
+  /* ── CHARTS ── */
+  .chart-card {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .chart-card-title {
+    font-size: 12px; font-weight: 600; color: #8b949e;
+    text-transform: uppercase; letter-spacing: 0.7px;
+    margin-bottom: 14px;
+  }
+  canvas { max-height: 300px; }
+  .chart-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 680px) { .chart-grid-2 { grid-template-columns: 1fr; } }
+
+  /* ── COMBINED BAR ── */
+  .combined-bar {
+    background: linear-gradient(135deg, #1a1f2e 0%, #1a2220 100%);
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 20px 28px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: stretch;
+    margin-bottom: 16px;
+  }
+  .combined-title {
+    width: 100%;
+    font-size: 12px; font-weight: 600; color: #8b949e;
+    text-transform: uppercase; letter-spacing: 0.6px;
+    margin-bottom: 8px;
+  }
+  .combined-stat {
+    flex: 1;
+    min-width: 110px;
+    text-align: center;
+    background: rgba(0,0,0,0.25);
+    border-radius: 8px;
+    padding: 12px 8px;
+  }
+  .combined-stat-label { font-size: 10px; color: #8b949e; text-transform: uppercase; letter-spacing: 0.5px; }
+  .combined-stat-value { font-size: 20px; font-weight: 700; margin-top: 5px; }
+
+  /* ── FULL TABLE ── */
+  .cmp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .cmp-table th {
+    background: #0d1117;
+    padding: 10px 14px;
+    font-size: 11px; font-weight: 600;
+    color: #8b949e; text-transform: uppercase; letter-spacing: 0.6px;
+    text-align: left;
+    border-bottom: 1px solid #21262d;
+  }
+  .cmp-table th.c { text-align: center; }
+  .cmp-table td { padding: 9px 14px; border-bottom: 1px solid #161b22; color: #c9d1d9; }
+  .cmp-table td.c { text-align: center; }
+  .cmp-table tr:hover td { background: #1c2128; }
+  .cmp-table .win { font-weight: 700; }
+
+  footer {
+    text-align: center;
+    padding: 20px;
+    font-size: 11px;
+    color: #484f58;
+    border-top: 1px solid #21262d;
+    margin-top: 16px;
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <span class="nav-logo">XAUUSD · EA Dashboard</span>
+  <span class="nav-sep">|</span>
+  <span style="font-size:12px;color:#8b949e;">Strategy Comparison</span>
+  <div class="nav-links">
+    <a class="nav-link" href="index.html">Hub</a>
+    <span class="nav-vr">│</span>
+    <span class="nav-ea">Martingale</span>
+    <a class="nav-link" href="performance.html">Performance</a>
+    <a class="nav-link" href="calmar_comparison.html">Calmar</a>
+    <span class="nav-vr">│</span>
+    <span class="nav-ea">Supertrend</span>
+    <a class="nav-link" href="supertrend_performance.html">Performance</a>
+    <a class="nav-link" href="supertrend_calmar.html">Calmar</a>
+    <span class="nav-vr">│</span>
+    <a class="nav-link active" href="comparison.html">Compare</a>
+  </div>
+</nav>
+
+<div class="page">
+
+  <div class="page-header">
+    <h1>Strategy Comparison</h1>
+    <p>Martingale Dynamic EA (M1) vs Supertrend EA (H4) · Jan 2025 → May 14, 2026 · $100,000 initial deposit · Vantage International Demo</p>
+  </div>
+
+  <!-- Headline KPIs -->
+  <div class="section-title">Headline Metrics</div>
+  <div class="cmp-grid">
+    <div class="cmp-panel">
+      <div class="cmp-panel-header">
+        <div class="cmp-dot" style="background:#58a6ff"></div>
+        <span class="cmp-panel-title">Martingale Dynamic EA</span>
+        <span class="cmp-panel-sub">M1 · 5,662 trades</span>
+      </div>
+      <div class="cmp-kpi-grid">
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Net Profit</div><div class="cmp-kpi-value green">+$14,261</div></div>
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Total Return</div><div class="cmp-kpi-value green">+14.26%</div></div>
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Win Rate</div><div class="cmp-kpi-value blue">91.24%</div></div>
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Profit Factor</div><div class="cmp-kpi-value blue">1.64</div></div>
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Sharpe Ratio</div><div class="cmp-kpi-value yellow">1.24</div></div>
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Calmar Ratio</div><div class="cmp-kpi-value yellow">1.27</div></div>
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Max Equity DD</div><div class="cmp-kpi-value red">8.17%</div></div>
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Recovery Factor</div><div class="cmp-kpi-value purple">1.60</div></div>
+      </div>
+    </div>
+
+    <div class="cmp-panel">
+      <div class="cmp-panel-header">
+        <div class="cmp-dot" style="background:#ffd700"></div>
+        <span class="cmp-panel-title">Supertrend EA</span>
+        <span class="cmp-panel-sub">H4 · 80 trades</span>
+      </div>
+      <div class="cmp-kpi-grid">
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Net Profit</div><div class="cmp-kpi-value green">+$50,855</div></div>
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Total Return</div><div class="cmp-kpi-value green">+50.86%</div></div>
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Win Rate</div><div class="cmp-kpi-value blue">56.25%</div></div>
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Profit Factor</div><div class="cmp-kpi-value blue">3.05</div></div>
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Sharpe Ratio</div><div class="cmp-kpi-value yellow">2.61</div></div>
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Calmar Ratio</div><div class="cmp-kpi-value yellow">4.15</div></div>
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Max Equity DD</div><div class="cmp-kpi-value red">8.43%</div></div>
+        <div class="cmp-kpi"><div class="cmp-kpi-label">Recovery Factor</div><div class="cmp-kpi-value purple">3.70</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Equity Curve Overlay -->
+  <div class="section-title">Equity Curve Overlay</div>
+  <div class="chart-card">
+    <div class="chart-card-title">Normalized Equity Growth (% of $100k start) · Martingale (blue) · Supertrend (gold) · Combined 50/50 (purple dashed)</div>
+    <canvas id="equityChart" style="max-height:320px"></canvas>
+  </div>
+
+  <!-- Ratio bars + bubble -->
+  <div class="chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-card-title">Risk-Adjusted Ratio Comparison</div>
+      <canvas id="ratioChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">Risk-Return Bubble (x = Max DD, y = Ann. Return)</div>
+      <canvas id="bubbleChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Combined portfolio -->
+  <div class="section-title">Equal-Weight Portfolio (50% Martingale + 50% Supertrend)</div>
+  <div class="combined-bar">
+    <div class="combined-title">Hypothetical 50/50 Allocation on $100,000</div>
+    <div class="combined-stat">
+      <div class="combined-stat-label">Combined Return</div>
+      <div class="combined-stat-value green">+32.56%</div>
+    </div>
+    <div class="combined-stat">
+      <div class="combined-stat-label">Net Profit</div>
+      <div class="combined-stat-value green">+$32,558</div>
+    </div>
+    <div class="combined-stat">
+      <div class="combined-stat-label">Avg Sharpe</div>
+      <div class="combined-stat-value yellow">1.93</div>
+    </div>
+    <div class="combined-stat">
+      <div class="combined-stat-label">Avg Calmar</div>
+      <div class="combined-stat-value yellow">2.71</div>
+    </div>
+    <div class="combined-stat">
+      <div class="combined-stat-label">Est. Max DD</div>
+      <div class="combined-stat-value red">~5–6%</div>
+    </div>
+    <div class="combined-stat">
+      <div class="combined-stat-label">Strategy Type</div>
+      <div class="combined-stat-value purple">Diversified</div>
+    </div>
+  </div>
+
+  <!-- Full Stats Table -->
+  <div class="section-title">Full Comparison Table</div>
+  <div class="chart-card" style="overflow-x:auto; padding:0;">
+    <table class="cmp-table">
+      <thead>
+        <tr>
+          <th style="padding-left:20px;">Metric</th>
+          <th class="c">Martingale Dynamic</th>
+          <th class="c">Supertrend</th>
+          <th class="c">Edge</th>
+        </tr>
+      </thead>
+      <tbody id="cmpTableBody">
+        <tr><td style="padding-left:20px;">Net Profit ($)</td><td class="c">$14,261.97</td><td class="c win yellow">$50,855.34</td><td class="c green">ST +$36,593</td></tr>
+        <tr><td style="padding-left:20px;">Total Return</td><td class="c">+14.26%</td><td class="c win yellow">+50.86%</td><td class="c green">ST +36.6pp</td></tr>
+        <tr><td style="padding-left:20px;">Annualized Return</td><td class="c">~10.2%</td><td class="c win yellow">~35.0%</td><td class="c green">ST +24.8pp</td></tr>
+        <tr><td style="padding-left:20px;">Timeframe</td><td class="c win blue">M1</td><td class="c">H4</td><td class="c" style="color:#8b949e;">High-freq vs Swing</td></tr>
+        <tr><td style="padding-left:20px;">Total Trades</td><td class="c win blue">5,662</td><td class="c">80</td><td class="c" style="color:#8b949e;">—</td></tr>
+        <tr><td style="padding-left:20px;">Win Rate</td><td class="c win blue">91.24%</td><td class="c">56.25%</td><td class="c blue">MD +34.99pp</td></tr>
+        <tr><td style="padding-left:20px;">Avg Holding Time</td><td class="c win blue">~2h 16m</td><td class="c">~139h 28m</td><td class="c" style="color:#8b949e;">—</td></tr>
+        <tr><td style="padding-left:20px;">Profit Factor</td><td class="c">1.64</td><td class="c win yellow">3.05</td><td class="c green">ST +1.41</td></tr>
+        <tr><td style="padding-left:20px;">Sharpe Ratio</td><td class="c">1.24</td><td class="c win yellow">2.61</td><td class="c green">ST +1.37</td></tr>
+        <tr><td style="padding-left:20px;">Calmar Ratio</td><td class="c">1.27</td><td class="c win yellow">4.15</td><td class="c green">ST +2.88</td></tr>
+        <tr><td style="padding-left:20px;">Max Equity DD</td><td class="c win green">8.17%</td><td class="c">8.43%</td><td class="c green">MD −0.26pp</td></tr>
+        <tr><td style="padding-left:20px; border-bottom:none;">Recovery Factor</td><td class="c" style="border-bottom:none;">1.60</td><td class="c win yellow" style="border-bottom:none;">3.70</td><td class="c green" style="border-bottom:none;">ST +2.10</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<footer>
+  Strategy Tester Reports · VantageInternational-Demo (Build 5833) · Vantage International Group Limited
+</footer>
+
+<script>
+const labels  = ['Start','Jan 25','Feb 25','Mar 25','Apr 25','May 25','Jun 25','Jul 25','Aug 25','Sep 25','Oct 25','Nov 25','Dec 25','Jan 26','Feb 26','Mar 26','Apr 26','May 26'];
+const martyEq = [100, 100.29, 100.75, 101.14, 102.14, 102.77, 103.35, 103.75, 104.11, 105.00, 106.38, 107.14, 108.18, 109.40, 111.21, 112.78, 113.98, 114.26];
+const stEq    = [100, 102.31, 105.56, 110.92, 116.72, 119.64, 118.20, 118.61, 120.79, 138.65, 138.19, 141.39, 146.08, 157.84, 157.63, 157.05, 150.71, 150.86];
+const combEq  = martyEq.map((v, i) => +((v + stEq[i]) / 2).toFixed(2));
+
+const chartDefaults = {
+  backgroundColor: '#1c2128',
+  borderColor: '#30363d',
+  borderWidth: 1,
+  titleColor: '#e6edf3',
+  bodyColor: '#8b949e',
+};
+
+// ── 1. Equity overlay
+new Chart(document.getElementById('equityChart'), {
+  type: 'line',
+  data: {
+    labels,
+    datasets: [
+      {
+        label: 'Martingale Dynamic',
+        data: martyEq,
+        borderColor: '#58a6ff',
+        backgroundColor: 'rgba(88,166,255,0.08)',
+        borderWidth: 2.5,
+        tension: 0.3,
+        fill: true,
+        pointRadius: 3,
+        pointHoverRadius: 6,
+      },
+      {
+        label: 'Supertrend',
+        data: stEq,
+        borderColor: '#ffd700',
+        backgroundColor: 'rgba(255,215,0,0.08)',
+        borderWidth: 2.5,
+        tension: 0.3,
+        fill: true,
+        pointRadius: 3,
+        pointHoverRadius: 6,
+      },
+      {
+        label: 'Combined 50/50',
+        data: combEq,
+        borderColor: '#bc8cff',
+        backgroundColor: 'transparent',
+        borderWidth: 2,
+        borderDash: [6, 3],
+        tension: 0.3,
+        fill: false,
+        pointRadius: 2,
+        pointHoverRadius: 5,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { labels: { color: '#8b949e', font: { size: 12 }, boxWidth: 12 } },
+      tooltip: {
+        ...chartDefaults,
+        callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)}%` }
+      }
+    },
+    scales: {
+      x: { ticks: { color: '#8b949e', font: { size: 11 } }, grid: { color: '#21262d' } },
+      y: {
+        ticks: { color: '#8b949e', font: { size: 11 }, callback: v => v.toFixed(0) + '%' },
+        grid: { color: '#21262d' }
+      }
+    }
+  }
+});
+
+// ── 2. Ratio bars
+new Chart(document.getElementById('ratioChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Profit Factor', 'Sharpe Ratio', 'Calmar Ratio', 'Recovery Factor'],
+    datasets: [
+      {
+        label: 'Martingale Dynamic',
+        data: [1.64, 1.24, 1.27, 1.60],
+        backgroundColor: 'rgba(88,166,255,0.8)',
+        borderRadius: 4,
+      },
+      {
+        label: 'Supertrend',
+        data: [3.05, 2.61, 4.15, 3.70],
+        backgroundColor: 'rgba(255,215,0,0.8)',
+        borderRadius: 4,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { labels: { color: '#8b949e', font: { size: 12 }, boxWidth: 12 } },
+      tooltip: { ...chartDefaults }
+    },
+    scales: {
+      x: { ticks: { color: '#8b949e', font: { size: 11 } }, grid: { color: '#21262d' } },
+      y: { ticks: { color: '#8b949e', font: { size: 11 } }, grid: { color: '#21262d' }, beginAtZero: true }
+    }
+  }
+});
+
+// ── 3. Risk-Return bubble
+new Chart(document.getElementById('bubbleChart'), {
+  type: 'bubble',
+  data: {
+    datasets: [
+      {
+        label: 'Martingale Dynamic',
+        data: [{ x: 8.17, y: 10.2, r: 14 }],
+        backgroundColor: 'rgba(88,166,255,0.65)',
+        borderColor: '#58a6ff',
+        borderWidth: 1.5,
+      },
+      {
+        label: 'Supertrend',
+        data: [{ x: 8.43, y: 35.0, r: 22 }],
+        backgroundColor: 'rgba(255,215,0,0.65)',
+        borderColor: '#ffd700',
+        borderWidth: 1.5,
+      },
+      {
+        label: 'Combined 50/50',
+        data: [{ x: 5.5, y: 23.0, r: 17 }],
+        backgroundColor: 'rgba(188,140,255,0.55)',
+        borderColor: '#bc8cff',
+        borderWidth: 1.5,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { labels: { color: '#8b949e', font: { size: 12 }, boxWidth: 12 } },
+      tooltip: {
+        ...chartDefaults,
+        callbacks: {
+          label: ctx => {
+            const d = ctx.raw;
+            return ` DD: ${d.x}%  Ann.Return: ${d.y}%  Calmar: ${(d.y / d.x).toFixed(2)}`;
+          }
+        }
+      }
+    },
+    scales: {
+      x: {
+        title: { display: true, text: 'Max Equity Drawdown (%)', color: '#8b949e', font: { size: 11 } },
+        ticks: { color: '#8b949e', font: { size: 11 }, callback: v => v + '%' },
+        grid: { color: '#21262d' },
+        min: 0, max: 15,
+      },
+      y: {
+        title: { display: true, text: 'Annualized Return (%)', color: '#8b949e', font: { size: 11 } },
+        ticks: { color: '#8b949e', font: { size: 11 }, callback: v => v + '%' },
+        grid: { color: '#21262d' },
+        min: 0, max: 45,
+      }
+    }
+  }
+});
+</script>
+
+</body>
+</html>

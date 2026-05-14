@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Performance Report — Supertrend EA</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d1117;
+    color: #e6edf3;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    padding-bottom: 48px;
+  }
+
+  /* ── NAV ── */
+  nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 32px;
+    background: #161b22;
+    border-bottom: 1px solid #30363d;
+    margin-bottom: 32px;
+  }
+  .nav-logo { font-size: 15px; font-weight: 700; color: #ffd700; }
+  .nav-sep { color: #30363d; margin: 0 4px; }
+  .nav-links { display: flex; gap: 4px; margin-left: auto; }
+  .nav-link {
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #8b949e;
+    text-decoration: none;
+    transition: background 0.15s, color 0.15s;
+  }
+  .nav-link:hover { background: #21262d; color: #e6edf3; }
+  .nav-link.active { background: #21262d; color: #f0f6fc; }
+  .nav-vr { color: #30363d; padding: 0 2px; font-size: 14px; line-height: 1; }
+  .nav-ea { font-size: 10px; font-weight: 600; color: #484f58; text-transform: uppercase; letter-spacing: 0.6px; padding: 0 4px; user-select: none; }
+
+  /* ── LAYOUT ── */
+  .page { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+
+  .page-header { margin-bottom: 28px; }
+  .page-header h1 { font-size: 24px; font-weight: 700; color: #f0f6fc; margin-bottom: 4px; }
+  .page-header p { font-size: 13px; color: #8b949e; }
+
+  /* ── KPI GRID ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .kpi {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 10px;
+    padding: 14px 16px;
+    text-align: center;
+  }
+  .kpi-label { font-size: 10px; color: #8b949e; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; }
+  .kpi-value { font-size: 20px; font-weight: 700; line-height: 1; }
+  .kpi-sub { font-size: 10px; color: #8b949e; margin-top: 5px; }
+  .green { color: #3fb950; }
+  .red   { color: #f85149; }
+  .yellow{ color: #ffd700; }
+  .blue  { color: #58a6ff; }
+  .purple{ color: #bc8cff; }
+
+  /* ── SECTION ── */
+  .section-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #8b949e;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin: 28px 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #21262d;
+  }
+
+  /* ── CHART GRID ── */
+  .chart-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .chart-grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .chart-card {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .chart-card.full { grid-column: 1 / -1; }
+  .chart-card-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #8b949e;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    margin-bottom: 14px;
+  }
+  canvas { max-height: 240px; }
+  .chart-card.full canvas { max-height: 200px; }
+
+  /* ── STATS TABLE ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .stats-table { width: 100%; border-collapse: collapse; }
+  .stats-table tr { border-bottom: 1px solid #21262d; }
+  .stats-table tr:last-child { border-bottom: none; }
+  .stats-table td { padding: 8px 4px; font-size: 13px; }
+  .stats-table td:first-child { color: #8b949e; }
+  .stats-table td:last-child { text-align: right; font-weight: 600; color: #f0f6fc; }
+
+  /* ── FOOTER ── */
+  .footer { text-align: center; font-size: 11px; color: #484f58; margin-top: 36px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <span class="nav-logo">XAUUSD · Supertrend EA</span>
+  <span class="nav-sep">|</span>
+  <span style="font-size:12px;color:#8b949e;">Strategy Tester Report</span>
+  <div class="nav-links">
+    <a class="nav-link" href="index.html">Hub</a>
+    <span class="nav-vr">│</span>
+    <span class="nav-ea">Martingale</span>
+    <a class="nav-link" href="performance.html">Performance</a>
+    <a class="nav-link" href="calmar_comparison.html">Calmar</a>
+    <span class="nav-vr">│</span>
+    <span class="nav-ea">Supertrend</span>
+    <a class="nav-link active" href="supertrend_performance.html">Performance</a>
+    <a class="nav-link" href="supertrend_calmar.html">Calmar</a>
+    <span class="nav-vr">│</span>
+    <a class="nav-link" href="comparison.html">Compare</a>
+  </div>
+</nav>
+
+<div class="page">
+
+  <div class="page-header">
+    <h1>Performance Report</h1>
+    <p>Supertrend EA · XAUUSD H4 · 2025.01.01 – 2026.05.14 · VantageInternational-Demo · Initial Deposit: $100,000 · Leverage 1:500</p>
+  </div>
+
+  <!-- KPI STRIP -->
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">Net Profit</div>
+      <div class="kpi-value green">$50,855</div>
+      <div class="kpi-sub">+50.86% total</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Win Rate</div>
+      <div class="kpi-value green">56.25%</div>
+      <div class="kpi-sub">45 / 80 trades</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Profit Factor</div>
+      <div class="kpi-value blue">3.05</div>
+      <div class="kpi-sub">Gross P / Gross L</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Sharpe Ratio</div>
+      <div class="kpi-value blue">2.61</div>
+      <div class="kpi-sub">LR Corr: 0.97</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Max Equity DD</div>
+      <div class="kpi-value red">8.43%</div>
+      <div class="kpi-sub">$13,755.33</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Recovery Factor</div>
+      <div class="kpi-value yellow">3.70</div>
+      <div class="kpi-sub">Net P / Max DD</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Avg Trades / Day</div>
+      <div class="kpi-value purple">0.16</div>
+      <div class="kpi-sub">80 trades · 499 days</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Avg Holding Time</div>
+      <div class="kpi-value red">~139h 28m</div>
+      <div class="kpi-sub">per trade (~5.8 days)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Calmar Ratio</div>
+      <div class="kpi-value green">4.15</div>
+      <div class="kpi-sub">Ann. Return / Max DD</div>
+    </div>
+  </div>
+
+  <!-- ── SECTION: P&L ── -->
+  <div class="section-title">Profit &amp; Loss Overview</div>
+  <div class="chart-grid">
+
+    <div class="chart-card">
+      <div class="chart-card-title">Gross Profit · Loss · Net</div>
+      <canvas id="plBar"></canvas>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card-title">Trade Outcome Distribution</div>
+      <canvas id="winLossDoughnut"></canvas>
+    </div>
+
+  </div>
+
+  <!-- ── SECTION: TRADES ── -->
+  <div class="section-title">Trade Breakdown</div>
+  <div class="chart-grid">
+
+    <div class="chart-card">
+      <div class="chart-card-title">Long vs Short Win Rate</div>
+      <canvas id="longShortBar"></canvas>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card-title">Avg Profit vs Avg Loss per Trade</div>
+      <canvas id="avgPLBar"></canvas>
+    </div>
+
+  </div>
+
+  <!-- ── SECTION: DRAWDOWN ── -->
+  <div class="section-title">Drawdown Analysis</div>
+  <div class="chart-grid">
+
+    <div class="chart-card">
+      <div class="chart-card-title">Drawdown Summary (%)</div>
+      <canvas id="ddBar"></canvas>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card-title">Consecutive Wins &amp; Losses</div>
+      <canvas id="consBar"></canvas>
+    </div>
+
+  </div>
+
+  <!-- ── SECTION: RATIOS ── -->
+  <div class="section-title">Performance Ratios</div>
+  <div class="chart-grid-3">
+
+    <div class="chart-card">
+      <div class="chart-card-title">Key Ratios</div>
+      <canvas id="ratioBar"></canvas>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card-title">MFE / MAE Correlation</div>
+      <canvas id="corrBar"></canvas>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card-title">Holding Time Distribution</div>
+      <canvas id="holdBar"></canvas>
+    </div>
+
+  </div>
+
+  <!-- ── SECTION: MONTHLY PERFORMANCE ── -->
+  <div class="section-title">Monthly Performance</div>
+  <div class="chart-grid">
+    <div class="chart-card full">
+      <div class="chart-card-title">Monthly Return % · Avg: <span style="color:#3fb950;">+1.69%/month</span> · Avg P&amp;L: <span style="color:#3fb950;">+$2,991/month</span> · Period: 17 months (actual CSV data)</div>
+      <canvas id="monthlyBar" style="max-height:200px;"></canvas>
+    </div>
+  </div>
+
+  <!-- ── MONTHLY BALANCE TABLE ── -->
+  <div class="chart-card full" style="margin-bottom:16px;overflow-x:auto;">
+    <div class="chart-card-title">Monthly Balance Breakdown (Actual · from CSV)</div>
+    <table class="stats-table" style="width:100%;min-width:560px;">
+      <thead>
+        <tr style="border-bottom:1px solid #30363d;">
+          <td style="color:#8b949e;font-size:11px;padding:6px 8px;">Month</td>
+          <td style="color:#8b949e;font-size:11px;padding:6px 8px;text-align:right;">Open Balance</td>
+          <td style="color:#8b949e;font-size:11px;padding:6px 8px;text-align:right;">Close Balance</td>
+          <td style="color:#8b949e;font-size:11px;padding:6px 8px;text-align:right;">P&amp;L</td>
+          <td style="color:#8b949e;font-size:11px;padding:6px 8px;text-align:right;">Return %</td>
+        </tr>
+      </thead>
+      <tbody id="monthlyTableBody"></tbody>
+    </table>
+  </div>
+
+  <!-- ── SECTION: EQUITY ── -->
+  <div class="section-title">Equity Curve</div>
+  <div class="chart-grid">
+    <div class="chart-card full">
+      <div class="chart-card-title">Monthly Equity (Actual end-of-month balances from CSV)</div>
+      <canvas id="equityLine"></canvas>
+    </div>
+  </div>
+
+  <!-- ── SECTION: FULL STATS TABLE ── -->
+  <div class="section-title">Full Statistics</div>
+  <div class="stats-grid">
+    <div class="chart-card" style="padding:20px 24px;">
+      <div class="chart-card-title">Trading Results</div>
+      <table class="stats-table">
+        <tr><td>Total Net Profit</td><td class="green">$50,855.34</td></tr>
+        <tr><td>Gross Profit</td><td class="green">$75,615.18</td></tr>
+        <tr><td>Gross Loss</td><td class="red">-$24,759.84</td></tr>
+        <tr><td>Profit Factor</td><td>3.05</td></tr>
+        <tr><td>Expected Payoff</td><td>635.69</td></tr>
+        <tr><td>Total Trades</td><td>80</td></tr>
+        <tr><td>Total Deals</td><td>140</td></tr>
+        <tr><td>Long Trades (won)</td><td>44 (72.73%)</td></tr>
+        <tr><td>Short Trades (won)</td><td>36 (36.11%)</td></tr>
+        <tr><td>Profit Trades</td><td>45 (56.25%)</td></tr>
+        <tr><td>Loss Trades</td><td>35 (43.75%)</td></tr>
+      </table>
+    </div>
+
+    <div class="chart-card" style="padding:20px 24px;">
+      <div class="chart-card-title">Risk &amp; Quality Metrics</div>
+      <table class="stats-table">
+        <tr><td>Equity Drawdown Maximal</td><td class="red">$13,755.33 (8.43%)</td></tr>
+        <tr><td>Equity Drawdown Absolute</td><td class="red">$2,396.64</td></tr>
+        <tr><td>Equity Drawdown Relative</td><td class="red">8.43%</td></tr>
+        <tr><td>Balance Drawdown Maximal</td><td>$8,903.09 (5.58%)</td></tr>
+        <tr><td>Recovery Factor</td><td>3.70</td></tr>
+        <tr><td>Sharpe Ratio</td><td>2.61</td></tr>
+        <tr><td>Z-Score</td><td>-1.34 (81.98%)</td></tr>
+        <tr><td>LR Correlation</td><td>0.97</td></tr>
+        <tr><td>LR Standard Error</td><td>5,012.40</td></tr>
+        <tr><td>Margin Level</td><td>14,713.05%</td></tr>
+        <tr><td>History Quality</td><td>100% real ticks</td></tr>
+      </table>
+    </div>
+
+    <div class="chart-card" style="padding:20px 24px;">
+      <div class="chart-card-title">Trade Size Stats</div>
+      <table class="stats-table">
+        <tr><td>Largest Profit Trade</td><td class="green">$10,194.98</td></tr>
+        <tr><td>Largest Loss Trade</td><td class="red">-$3,576.58</td></tr>
+        <tr><td>Average Profit Trade</td><td class="green">$1,680.34</td></tr>
+        <tr><td>Average Loss Trade</td><td class="red">-$707.42</td></tr>
+        <tr><td>Max Consecutive Wins</td><td>9 ($8,327.63)</td></tr>
+        <tr><td>Max Consecutive Losses</td><td>5 (-$1,657.55)</td></tr>
+        <tr><td>Max Consec. Profit</td><td>$12,335.80 (2 trades)</td></tr>
+        <tr><td>Max Consec. Loss</td><td>-$6,522.88 (3 trades)</td></tr>
+        <tr><td>Avg Consecutive Wins</td><td>3</td></tr>
+        <tr><td>Avg Consecutive Losses</td><td>2</td></tr>
+      </table>
+    </div>
+
+    <div class="chart-card" style="padding:20px 24px;">
+      <div class="chart-card-title">Holding Time &amp; Correlations</div>
+      <table class="stats-table">
+        <tr><td>Min Holding Time</td><td>8:00:00</td></tr>
+        <tr><td>Max Holding Time</td><td>456:00:00</td></tr>
+        <tr><td>Average Holding Time</td><td>139:27:59</td></tr>
+        <tr><td>Correlation (Profits, MFE)</td><td>0.92</td></tr>
+        <tr><td>Correlation (Profits, MAE)</td><td>0.25</td></tr>
+        <tr><td>Correlation (MFE, MAE)</td><td>-0.0207</td></tr>
+        <tr><td>Avg Trades per Day</td><td class="purple">0.16 trades/day (80 trades / 499 days)</td></tr>
+        <tr><td>Avg Monthly Return</td><td class="green">+1.69% / +$2,991</td></tr>
+        <tr><td>Calmar Ratio (Ann.)</td><td class="green">4.15</td></tr>
+        <tr><td>AHPR</td><td>1.0053 (0.53%)</td></tr>
+        <tr><td>GHPR</td><td>1.0052 (0.52%)</td></tr>
+        <tr><td>Bars Tested</td><td>2,105</td></tr>
+        <tr><td>Ticks Processed</td><td>156,822,017</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer">
+    Strategy Tester Report #12139132 · VantageInternational-Demo (Build 5833) · H4 · 2025.01.01–2026.05.14
+  </div>
+
+</div><!-- end .page -->
+
+<script>
+const G = '#3fb950', R = '#f85149', B = '#58a6ff', Y = '#ffd700', P = '#bc8cff';
+const GRID = '#21262d', TICK = '#8b949e';
+
+const defaults = {
+  responsive: true,
+  plugins: { legend: { labels: { color: '#c9d1d9', font: { size: 11 }, boxWidth: 12 } } },
+};
+
+// 1. P&L Bar
+new Chart(document.getElementById('plBar'), {
+  type: 'bar',
+  data: {
+    labels: ['Gross Profit', 'Gross Loss', 'Net Profit'],
+    datasets: [{
+      data: [75615.18, -24759.84, 50855.34],
+      backgroundColor: [G + 'cc', R + 'cc', B + 'cc'],
+      borderRadius: 6,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    ...defaults,
+    plugins: { ...defaults.plugins, legend: { display: false } },
+    scales: {
+      x: { grid: { color: GRID }, ticks: { color: TICK } },
+      y: { grid: { color: GRID }, ticks: { color: TICK, callback: v => '$' + v.toLocaleString() } }
+    }
+  }
+});
+
+// 2. Win/Loss Doughnut
+new Chart(document.getElementById('winLossDoughnut'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Profit Trades (56.25%)', 'Loss Trades (43.75%)'],
+    datasets: [{
+      data: [45, 35],
+      backgroundColor: [G + 'cc', R + 'cc'],
+      borderColor: ['#0d1117'],
+      borderWidth: 3,
+      hoverOffset: 6,
+    }]
+  },
+  options: {
+    ...defaults,
+    cutout: '65%',
+    plugins: {
+      ...defaults.plugins,
+      legend: { position: 'bottom', labels: { color: '#c9d1d9', font: { size: 11 }, padding: 16 } },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed.toLocaleString()} trades` } }
+    }
+  }
+});
+
+// 3. Long vs Short Win Rate
+new Chart(document.getElementById('longShortBar'), {
+  type: 'bar',
+  data: {
+    labels: ['Long Trades', 'Short Trades'],
+    datasets: [
+      { label: 'Won', data: [32, 13], backgroundColor: G + 'cc', borderRadius: 4 },
+      { label: 'Lost', data: [12, 23], backgroundColor: R + 'cc', borderRadius: 4 },
+    ]
+  },
+  options: {
+    ...defaults,
+    scales: {
+      x: { grid: { color: GRID }, ticks: { color: TICK }, stacked: false },
+      y: { grid: { color: GRID }, ticks: { color: TICK } }
+    }
+  }
+});
+
+// 4. Avg Profit vs Avg Loss
+new Chart(document.getElementById('avgPLBar'), {
+  type: 'bar',
+  data: {
+    labels: ['Average', 'Largest'],
+    datasets: [
+      { label: 'Profit', data: [1680.34, 10194.98], backgroundColor: G + 'cc', borderRadius: 4 },
+      { label: 'Loss',   data: [-707.42, -3576.58], backgroundColor: R + 'cc', borderRadius: 4 },
+    ]
+  },
+  options: {
+    ...defaults,
+    scales: {
+      x: { grid: { color: GRID }, ticks: { color: TICK } },
+      y: { grid: { color: GRID }, ticks: { color: TICK, callback: v => '$' + v } }
+    }
+  }
+});
+
+// 5. Drawdown Summary
+new Chart(document.getElementById('ddBar'), {
+  type: 'bar',
+  data: {
+    labels: ['Equity DD Maximal', 'Equity DD Absolute', 'Balance DD Maximal'],
+    datasets: [{
+      data: [8.43, 2.40, 5.58],
+      backgroundColor: [R + 'cc', R + '66', Y + '99'],
+      borderRadius: 6,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    ...defaults,
+    plugins: { ...defaults.plugins, legend: { display: false } },
+    scales: {
+      x: { grid: { color: GRID }, ticks: { color: TICK, callback: v => v + '%' }, max: 10 },
+      y: { grid: { color: GRID }, ticks: { color: TICK } }
+    }
+  }
+});
+
+// 6. Consecutive wins/losses
+new Chart(document.getElementById('consBar'), {
+  type: 'bar',
+  data: {
+    labels: ['Max Consec.', 'Avg Consec.'],
+    datasets: [
+      { label: 'Wins', data: [9, 3], backgroundColor: G + 'cc', borderRadius: 4 },
+      { label: 'Losses', data: [5, 2], backgroundColor: R + 'cc', borderRadius: 4 },
+    ]
+  },
+  options: {
+    ...defaults,
+    scales: {
+      x: { grid: { color: GRID }, ticks: { color: TICK } },
+      y: { grid: { color: GRID }, ticks: { color: TICK } }
+    }
+  }
+});
+
+// 7. Key Ratios Bar
+new Chart(document.getElementById('ratioBar'), {
+  type: 'bar',
+  data: {
+    labels: ['Profit Factor', 'Sharpe', 'Recovery'],
+    datasets: [{
+      data: [3.05, 2.61, 3.70],
+      backgroundColor: [B + 'cc', P + 'cc', Y + 'cc'],
+      borderRadius: 6,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    ...defaults,
+    plugins: { ...defaults.plugins, legend: { display: false } },
+    scales: {
+      x: { grid: { color: GRID }, ticks: { color: TICK } },
+      y: { grid: { color: GRID }, ticks: { color: TICK }, min: 0, max: 4.5 }
+    }
+  }
+});
+
+// 8. MFE/MAE Correlations
+new Chart(document.getElementById('corrBar'), {
+  type: 'bar',
+  data: {
+    labels: ['Profits·MFE', 'Profits·MAE', 'MFE·MAE'],
+    datasets: [{
+      data: [0.92, 0.25, -0.0207],
+      backgroundColor: [G + 'cc', Y + 'cc', R + 'cc'],
+      borderRadius: 6,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    ...defaults,
+    plugins: { ...defaults.plugins, legend: { display: false } },
+    scales: {
+      x: { grid: { color: GRID }, ticks: { color: TICK } },
+      y: { grid: { color: GRID }, ticks: { color: TICK }, min: -0.2, max: 1.0 }
+    }
+  }
+});
+
+// 9. Holding Time (all in hours)
+new Chart(document.getElementById('holdBar'), {
+  type: 'bar',
+  data: {
+    labels: ['Min (hrs)', 'Avg (hrs)', 'Max (hrs)'],
+    datasets: [{
+      data: [8, 139.47, 456],
+      backgroundColor: [B + '99', B + 'cc', B + 'ff'],
+      borderRadius: 6,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    ...defaults,
+    plugins: { ...defaults.plugins, legend: { display: false },
+      tooltip: { callbacks: { label: ctx => {
+        const labels = ['8h 00m 00s','139h 27m 59s','456h 00m 00s'];
+        return ' ' + labels[ctx.dataIndex];
+      }}}
+    },
+    scales: {
+      x: { grid: { color: GRID }, ticks: { color: TICK } },
+      y: { grid: { color: GRID }, ticks: { color: TICK }, type: 'logarithmic' }
+    }
+  }
+});
+
+// ── MONTHLY PERFORMANCE (actual from CSV balance data) ──
+const monthLabels = ['Jan 25','Feb 25','Mar 25','Apr 25','May 25','Jun 25','Jul 25','Aug 25','Sep 25','Oct 25','Nov 25','Dec 25','Jan 26','Feb 26','Mar 26','Apr 26','May 26'];
+const monthStartBal = [100000.00,106900.72,105559.13,111726.51,116719.59,119641.93,118195.77,118611.98,130987.16,138652.96,138189.15,141391.56,146080.24,157744.55,159425.95,155469.48,150776.58];
+const monthEndBal   = [102311.59,105559.13,110915.86,116719.59,119641.93,118195.77,118611.98,120792.18,138652.96,138189.15,141391.56,146080.24,157837.45,157633.11,157045.74,150714.71,150855.34];
+const monthRetPct   = monthStartBal.map((s,i) => +((monthEndBal[i]-s)/s*100).toFixed(4));
+const monthlyPL     = monthStartBal.map((s,i) => +(monthEndBal[i]-s).toFixed(2));
+const monthlyEquity = monthEndBal.slice();
+
+new Chart(document.getElementById('monthlyBar'), {
+  type: 'bar',
+  data: {
+    labels: monthLabels,
+    datasets: [{
+      data: monthRetPct,
+      backgroundColor: monthRetPct.map(v => v >= 0 ? G + 'cc' : R + 'cc'),
+      borderRadius: 5,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y.toFixed(2)}% (${monthlyPL[ctx.dataIndex] >= 0 ? '+' : ''}$${monthlyPL[ctx.dataIndex].toLocaleString()})` } }
+    },
+    scales: {
+      x: { grid: { color: GRID }, ticks: { color: TICK, font: { size: 11 } } },
+      y: { grid: { color: GRID }, ticks: { color: TICK, callback: v => v + '%' } }
+    }
+  }
+});
+
+// ── MONTHLY BALANCE TABLE ──
+(function() {
+  const tbody = document.getElementById('monthlyTableBody');
+  monthLabels.forEach((lbl, i) => {
+    const pl = monthlyPL[i];
+    const pct = monthRetPct[i];
+    const color = pl >= 0 ? '#3fb950' : '#f85149';
+    const sign = pl >= 0 ? '+' : '';
+    tbody.insertAdjacentHTML('beforeend', `
+      <tr>
+        <td style="padding:7px 8px;font-size:13px;font-weight:600;">${lbl}</td>
+        <td style="padding:7px 8px;font-size:13px;text-align:right;">$${monthStartBal[i].toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+        <td style="padding:7px 8px;font-size:13px;text-align:right;">$${monthEndBal[i].toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+        <td style="padding:7px 8px;font-size:13px;text-align:right;color:${color};font-weight:600;">${sign}$${Math.abs(pl).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+        <td style="padding:7px 8px;font-size:13px;text-align:right;color:${color};font-weight:700;">${sign}${pct.toFixed(4)}%</td>
+      </tr>`);
+  });
+  const totalPL = 50855.34;
+  const totalPct = 50.86;
+  const tc = '#3fb950';
+  tbody.insertAdjacentHTML('beforeend', `
+    <tr style="border-top:1px solid #30363d;background:#1c2128;">
+      <td style="padding:8px 8px;font-size:13px;font-weight:700;color:#f0f6fc;">TOTAL</td>
+      <td style="padding:8px 8px;font-size:13px;text-align:right;color:#8b949e;">$100,000.00</td>
+      <td style="padding:8px 8px;font-size:13px;text-align:right;font-weight:700;">$150,855.34</td>
+      <td style="padding:8px 8px;font-size:13px;text-align:right;color:${tc};font-weight:700;">+$50,855.34</td>
+      <td style="padding:8px 8px;font-size:13px;text-align:right;color:${tc};font-weight:700;">+${totalPct.toFixed(2)}%</td>
+    </tr>`);
+})();
+
+// 10. Equity Curve
+new Chart(document.getElementById('equityLine'), {
+  type: 'line',
+  data: {
+    labels: monthLabels,
+    datasets: [{
+      label: 'Equity ($)',
+      data: monthlyEquity,
+      borderColor: G,
+      backgroundColor: G + '18',
+      borderWidth: 2.5,
+      tension: 0.4,
+      fill: true,
+      pointRadius: 3,
+      pointBackgroundColor: G,
+    }]
+  },
+  options: {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ' Equity: $' + ctx.parsed.y.toLocaleString() } }
+    },
+    scales: {
+      x: { grid: { color: GRID }, ticks: { color: TICK, font: { size: 11 } } },
+      y: { grid: { color: GRID }, ticks: { color: TICK, callback: v => '$' + (v/1000).toFixed(0) + 'k' } }
+    }
+  }
+});
+</script>
+</body>
+</html>

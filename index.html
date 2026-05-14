@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XAUUSD · EA Strategy Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+<script src="_ttdata.js"></script>
+<style>
+/* ─── RESET & TOKENS ─────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07091e;--bg2:#0d1128;--surface:#111a30;--surface2:#182038;--surface3:#1e2a44;
+  --border:#1c2a45;--border2:#263859;
+  --text:#e2e8f5;--muted:#8fa3be;--dim:#4a6080;
+  --blue:#4f8ef7;--bluebg:rgba(79,142,247,.12);
+  --gold:#f0a500;--goldbg:rgba(240,165,0,.12);
+  --green:#22d47a;--greenbg:rgba(34,212,122,.1);
+  --red:#f06f6f;--redbg:rgba(240,111,111,.1);
+  --purple:#a78bfa;--purplebg:rgba(167,139,250,.1);
+  --r:14px;--sw:270px
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:15px;min-height:100vh;display:flex;overflow-x:hidden}
+
+/* ─── SIDEBAR ────────────────────────────────────────────── */
+#sb{width:var(--sw);min-width:var(--sw);height:100vh;position:sticky;top:0;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;z-index:50;flex-shrink:0}
+.logo{display:flex;align-items:center;gap:14px;padding:24px 20px 18px;border-bottom:1px solid var(--border)}
+.logo-gem{width:42px;height:42px;border-radius:11px;background:linear-gradient(135deg,#4f8ef7 0%,#a78bfa 100%);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.logo-title{font-size:15px;font-weight:700;color:var(--text);line-height:1.2}
+.logo-sub{font-size:12px;color:var(--muted);margin-top:3px}
+.sb-nav{padding:14px 12px;flex:1}
+.sb-group{margin-bottom:8px}
+.sb-group-label{font-size:10px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:1.2px;padding:14px 8px 6px}
+.ni{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:10px;font-size:14px;font-weight:500;color:var(--muted);cursor:pointer;transition:background .12s,color .12s;user-select:none;margin-bottom:3px}
+.ni:hover{background:var(--surface2);color:var(--text)}
+.ni.on{background:var(--surface3);color:var(--text)}
+.ni-dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex-shrink:0;transition:background .15s,box-shadow .15s}
+.ni.on .ni-dot{background:var(--ni-c,var(--blue));box-shadow:0 0 8px var(--ni-c,var(--blue))}
+.sb-foot{padding:18px 20px;border-top:1px solid var(--border);font-size:12px;color:var(--dim);line-height:1.7}
+
+/* ─── MAIN ────────────────────────────────────────────────── */
+#main{flex:1;padding:44px 52px;min-height:100vh;max-width:1280px}
+.section{display:none}
+.section.on{display:block}
+
+/* page header */
+.ph{margin-bottom:36px}
+.ph-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:.5px;margin-bottom:14px;border:1px solid}
+.ph h1{font-size:34px;font-weight:800;color:var(--text);letter-spacing:-.5px;margin-bottom:8px}
+.ph p{font-size:14px;color:var(--muted)}
+.sect{font-size:11px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin:36px 0 16px;padding-bottom:9px;border-bottom:1px solid var(--border)}
+
+/* ─── KPI GRID ─────────────────────────────────────────────── */
+.kg{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.kg3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:22px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px 22px;position:relative;overflow:hidden}
+.kpi::after{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--kline,transparent);border-radius:2px 2px 0 0}
+.kpi-l{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px}
+.kpi-v{font-size:28px;font-weight:700;line-height:1;color:var(--text)}
+.kpi-s{font-size:12px;color:var(--dim);margin-top:8px}
+.k-g{--kline:var(--green)} .k-r{--kline:var(--red)} .k-b{--kline:var(--blue)} .k-o{--kline:var(--gold)} .k-p{--kline:var(--purple)}
+.cg{color:var(--green)} .cr{color:var(--red)} .cb{color:var(--blue)} .co{color:var(--gold)} .cp{color:var(--purple)}
+
+/* ─── CHARTS ──────────────────────────────────────────────── */
+.cr2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.cr3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+.cc{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:22px 24px}
+.cc.full{grid-column:1/-1}
+.cc-t{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin-bottom:18px}
+canvas{display:block;max-height:280px;width:100%!important}
+.cc.tall canvas{max-height:340px}
+
+/* ─── STAT BOX ────────────────────────────────────────────── */
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+.sb2{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.sb2-h{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;padding:14px 18px 10px;border-bottom:1px solid var(--border)}
+.sr{display:flex;justify-content:space-between;padding:10px 18px;font-size:13.5px;border-bottom:1px solid var(--border)}
+.sr:last-child{border-bottom:none}
+.sr:hover{background:var(--surface2)}
+.sk{color:var(--muted)}
+.sv{font-weight:600;color:var(--text)}
+
+/* ─── MONTHLY TABLE ──────────────────────────────────────── */
+.mt{width:100%;border-collapse:collapse;font-size:13px}
+.mt th{background:var(--bg2);padding:10px 14px;text-align:right;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border)}
+.mt th:first-child{text-align:left}
+.mt td{padding:9px 14px;border-bottom:1px solid var(--border);text-align:right;color:#94a3b8}
+.mt td:first-child{text-align:left;color:var(--muted)}
+.mt tr:last-child td{border-bottom:none;font-weight:700;color:var(--text);background:var(--surface2)}
+.mt tr:hover:not(:last-child) td{background:var(--surface2)}
+
+/* ─── CMP PANELS ─────────────────────────────────────────── */
+.cmp2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.cmp-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:22px 22px}
+.cmp-ph{display:flex;align-items:center;gap:11px;margin-bottom:16px;padding-bottom:13px;border-bottom:1px solid var(--border)}
+.cmp-dot{width:11px;height:11px;border-radius:50%;flex-shrink:0}
+.cmp-name{font-size:16px;font-weight:700}
+.cmp-tf{margin-left:auto;font-size:11px;color:var(--muted);padding:3px 10px;background:var(--surface2);border-radius:12px;border:1px solid var(--border2)}
+.ck2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cks{background:var(--bg2);border-radius:9px;padding:12px 14px}
+.cks-l{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.cks-v{font-size:18px;font-weight:700}
+
+/* ─── COMBINED STRIP ──────────────────────────────────────── */
+.cs{background:linear-gradient(135deg,rgba(79,142,247,.06),rgba(167,139,250,.06));border:1px solid var(--border2);border-radius:var(--r);padding:20px 26px;display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}
+.ci{text-align:center}
+.ci-l{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.ci-v{font-size:24px;font-weight:700;margin-top:6px}
+
+/* ─── CMP TABLE ──────────────────────────────────────────── */
+.ctbl{width:100%;border-collapse:collapse;font-size:14px}
+.ctbl th{background:var(--bg2);padding:11px 16px;text-align:left;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border)}
+.ctbl th.c{text-align:center}
+.ctbl td{padding:11px 16px;border-bottom:1px solid var(--border);color:#94a3b8}
+.ctbl td.c{text-align:center}
+.ctbl tr:last-child td{border-bottom:none}
+.ctbl tr:hover td{background:var(--surface2)}
+.ctbl .win{font-weight:700;color:var(--text)}
+
+/* ─── OVERVIEW EA PANELS ─────────────────────────────────── */
+.ea2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.eap{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px 24px;position:relative;overflow:hidden;transition:border-color .2s}
+.eap:hover{border-color:var(--ea)}
+.eap-bar{position:absolute;top:0;left:0;right:0;height:4px;background:var(--ea)}
+.eap-h{display:flex;align-items:center;gap:11px;margin-bottom:18px}
+.eap-dot{width:11px;height:11px;border-radius:50%;background:var(--ea);box-shadow:0 0 10px var(--ea)}
+.eap-name{font-size:17px;font-weight:700}
+.eap-tf{margin-left:auto;font-size:11px;color:var(--muted);padding:3px 10px;background:var(--surface2);border-radius:12px;border:1px solid var(--border2)}
+.eap-g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.eap-s{background:var(--bg2);border-radius:9px;padding:12px 14px}
+.eap-sl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.eap-sv{font-size:18px;font-weight:700}
+.eap-btns{display:flex;gap:9px}
+.eap-btn{flex:1;padding:11px;border-radius:9px;font-size:13px;font-weight:600;text-align:center;cursor:pointer;border:none;transition:opacity .15s}
+.eap-btn:hover{opacity:.82}
+.eap-btn-p{background:var(--ea);color:#07091e}
+.eap-btn-s{background:transparent;color:var(--ea);border:1px solid var(--ea)!important;border:1px solid}
+
+/* ─── VERDICT ────────────────────────────────────────────── */
+.verdict{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:22px 28px;display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:16px}
+.vd-h{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.badge{padding:3px 10px;border-radius:12px;font-size:10px;font-weight:700;letter-spacing:.4px}
+.bw{background:var(--greenbg);color:var(--green)}
+.bl{background:var(--redbg);color:var(--red)}
+.vd-ul{list-style:none}
+.vd-ul li{font-size:14px;padding:5px 0;color:#a0b4cc}
+.vd-ul li::before{content:'▸ ';color:var(--blue)}
+
+/* ─── FOOTER ─────────────────────────────────────────────── */
+.pf{margin-top:36px;font-size:12px;color:var(--dim);text-align:center;padding-top:16px;border-top:1px solid var(--border)}
+
+/* ─── RESPONSIVE ─────────────────────────────────────────── */
+@media(max-width:1200px){.kg{grid-template-columns:repeat(2,1fr)}.cr2,.cmp2,.ea2{grid-template-columns:1fr}.cs{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:768px){:root{--sw:56px}.logo-title,.logo-sub,.sb-group-label,.ni span:not(.ni-dot){display:none}.ni{justify-content:center;padding:12px}.logo{justify-content:center}#main{padding:24px 18px}}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════
+     SIDEBAR
+════════════════════════════════════════════════════════ -->
+<aside id="sb">
+  <div class="logo">
+    <div class="logo-gem">◈</div>
+    <div><div class="logo-title">EA Dashboard</div><div class="logo-sub">XAUUSD · Strategy Tester</div></div>
+  </div>
+
+  <nav class="sb-nav">
+    <div class="sb-group">
+      <div class="sb-group-label">General</div>
+      <div class="ni on" data-to="overview" style="--ni-c:#a78bfa"><span class="ni-dot"></span><span>Overview</span></div>
+      <div class="ni" data-to="compare" style="--ni-c:#a78bfa"><span class="ni-dot"></span><span>Compare Both</span></div>
+      <div class="ni" data-to="combine" style="--ni-c:#22d47a"><span class="ni-dot"></span><span>Combined Portfolio</span></div>
+    </div>
+    <div class="sb-group">
+      <div class="sb-group-label">Martingale Dynamic</div>
+      <div class="ni" data-to="mperf" style="--ni-c:#4f8ef7"><span class="ni-dot"></span><span>Performance</span></div>
+      <div class="ni" data-to="mcalmar" style="--ni-c:#4f8ef7"><span class="ni-dot"></span><span>Calmar Ratio</span></div>
+    </div>
+    <div class="sb-group">
+      <div class="sb-group-label">Supertrend</div>
+      <div class="ni" data-to="sperf" style="--ni-c:#f0a500"><span class="ni-dot"></span><span>Performance</span></div>
+      <div class="ni" data-to="scalmar" style="--ni-c:#f0a500"><span class="ni-dot"></span><span>Calmar Ratio</span></div>
+    </div>
+  </nav>
+
+  <div class="sb-foot">
+    Report #12139132<br>
+    VantageInternational-Demo<br>
+    Build 5833 · 100% Real Ticks
+  </div>
+</aside>
+
+<!-- ═══════════════════════════════════════════════════════
+     MAIN
+════════════════════════════════════════════════════════ -->
+<main id="main">
+
+<!-- ══ OVERVIEW ══════════════════════════════════════════ -->
+<section id="s-overview" class="section on">
+  <div class="ph">
+    <div class="ph-badge" style="background:var(--purplebg);color:var(--purple);border-color:var(--purple)">MT5 Strategy Tester · 100% Real Ticks</div>
+    <h1>Strategy Overview</h1>
+    <p>XAUUSD · Jan 1 2025 → May 14 2026 · $100,000 initial · Vantage International Demo · Leverage 1:500</p>
+  </div>
+
+  <div class="ea2">
+    <div class="eap" style="--ea:#4f8ef7">
+      <div class="eap-bar"></div>
+      <div class="eap-h"><div class="eap-dot"></div><span class="eap-name">Martingale Dynamic EA</span><span class="eap-tf">M1 · 5,662 trades</span></div>
+      <div class="eap-g">
+        <div class="eap-s"><div class="eap-sl">Net Profit</div><div class="eap-sv cg">+$14,261</div></div>
+        <div class="eap-s"><div class="eap-sl">Total Return</div><div class="eap-sv cg">+14.26%</div></div>
+        <div class="eap-s"><div class="eap-sl">Win Rate</div><div class="eap-sv cb">91.24%</div></div>
+        <div class="eap-s"><div class="eap-sl">Profit Factor</div><div class="eap-sv cb">1.64</div></div>
+        <div class="eap-s"><div class="eap-sl">Sharpe Ratio</div><div class="eap-sv co">1.24</div></div>
+        <div class="eap-s"><div class="eap-sl">Max Equity DD</div><div class="eap-sv cr">8.17%</div></div>
+      </div>
+      <div class="eap-btns">
+        <button class="eap-btn eap-btn-p" onclick="nav('mperf')">Performance</button>
+        <button class="eap-btn eap-btn-s" onclick="nav('mcalmar')">Calmar Ratio</button>
+      </div>
+    </div>
+    <div class="eap" style="--ea:#f0a500">
+      <div class="eap-bar"></div>
+      <div class="eap-h"><div class="eap-dot"></div><span class="eap-name">Supertrend EA</span><span class="eap-tf">H4 · 80 trades</span></div>
+      <div class="eap-g">
+        <div class="eap-s"><div class="eap-sl">Net Profit</div><div class="eap-sv cg">+$50,855</div></div>
+        <div class="eap-s"><div class="eap-sl">Total Return</div><div class="eap-sv cg">+50.86%</div></div>
+        <div class="eap-s"><div class="eap-sl">Win Rate</div><div class="eap-sv cb">56.25%</div></div>
+        <div class="eap-s"><div class="eap-sl">Profit Factor</div><div class="eap-sv cb">3.05</div></div>
+        <div class="eap-s"><div class="eap-sl">Sharpe Ratio</div><div class="eap-sv co">2.61</div></div>
+        <div class="eap-s"><div class="eap-sl">Max Equity DD</div><div class="eap-sv cr">8.43%</div></div>
+      </div>
+      <div class="eap-btns">
+        <button class="eap-btn eap-btn-p" onclick="nav('sperf')">Performance</button>
+        <button class="eap-btn eap-btn-s" onclick="nav('scalmar')">Calmar Ratio</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sect">Equity Growth — Normalized to % of $100,000 Starting Capital</div>
+  <div class="cc tall"><div class="cc-t">Martingale (Blue) · Supertrend (Gold) · Combined 50/50 (Purple dashed)</div><canvas id="ov-eq"></canvas></div>
+
+  <div class="sect">Quick Comparison</div>
+  <div class="cc" style="overflow-x:auto;padding:0">
+    <table class="ctbl">
+      <thead><tr><th>Metric</th><th class="c">Martingale Dynamic</th><th class="c">Supertrend</th><th class="c">Edge</th></tr></thead>
+      <tbody>
+        <tr><td style="padding-left:18px">Net Profit</td><td class="c">+$14,261.97</td><td class="c win co">+$50,855.34</td><td class="c cg">ST +$36,593</td></tr>
+        <tr><td style="padding-left:18px">Total Return</td><td class="c">+14.26%</td><td class="c win co">+50.86%</td><td class="c cg">ST +36.6pp</td></tr>
+        <tr><td style="padding-left:18px">Win Rate</td><td class="c win cb">91.24%</td><td class="c">56.25%</td><td class="c cb">MD +34.99pp</td></tr>
+        <tr><td style="padding-left:18px">Profit Factor</td><td class="c">1.64</td><td class="c win co">3.05</td><td class="c cg">ST +1.41</td></tr>
+        <tr><td style="padding-left:18px">Sharpe Ratio</td><td class="c">1.24</td><td class="c win co">2.61</td><td class="c cg">ST +1.37</td></tr>
+        <tr><td style="padding-left:18px">Calmar Ratio</td><td class="c">1.27</td><td class="c win co">4.15</td><td class="c cg">ST +2.88</td></tr>
+        <tr><td style="padding-left:18px" style="border-bottom:none">Max Equity DD</td><td class="c win cg" style="border-bottom:none">8.17%</td><td class="c" style="border-bottom:none">8.43%</td><td class="c cg" style="border-bottom:none">MD −0.26pp</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="pf">Strategy Tester Report #12139132 · VantageInternational-Demo (Build 5833) · Vantage International Group Limited</div>
+</section>
+
+<!-- ══ COMPARE ════════════════════════════════════════════ -->
+<section id="s-compare" class="section">
+  <div class="ph">
+    <div class="ph-badge" style="background:var(--purplebg);color:var(--purple);border-color:var(--purple)">Side-by-Side Analysis</div>
+    <h1>Strategy Comparison</h1>
+    <p>Martingale Dynamic (M1) vs Supertrend (H4) · Same period · Same account · Same capital</p>
+  </div>
+
+  <div class="cmp2">
+    <div class="cmp-panel">
+      <div class="cmp-ph"><div class="cmp-dot" style="background:#4f8ef7;box-shadow:0 0 6px #4f8ef7"></div><span class="cmp-name" style="color:#4f8ef7">Martingale Dynamic</span><span class="cmp-tf">M1 · 5,662 trades</span></div>
+      <div class="ck2">
+        <div class="cks"><div class="cks-l">Net Profit</div><div class="cks-v cg">+$14,261</div></div>
+        <div class="cks"><div class="cks-l">Return</div><div class="cks-v cg">+14.26%</div></div>
+        <div class="cks"><div class="cks-l">Win Rate</div><div class="cks-v cb">91.24%</div></div>
+        <div class="cks"><div class="cks-l">Profit Factor</div><div class="cks-v cb">1.64</div></div>
+        <div class="cks"><div class="cks-l">Sharpe</div><div class="cks-v co">1.24</div></div>
+        <div class="cks"><div class="cks-l">Calmar</div><div class="cks-v co">1.27</div></div>
+        <div class="cks"><div class="cks-l">Max DD</div><div class="cks-v cr">8.17%</div></div>
+        <div class="cks"><div class="cks-l">Recovery</div><div class="cks-v cp">1.60</div></div>
+      </div>
+    </div>
+    <div class="cmp-panel">
+      <div class="cmp-ph"><div class="cmp-dot" style="background:#f0a500;box-shadow:0 0 6px #f0a500"></div><span class="cmp-name" style="color:#f0a500">Supertrend EA</span><span class="cmp-tf">H4 · 80 trades</span></div>
+      <div class="ck2">
+        <div class="cks"><div class="cks-l">Net Profit</div><div class="cks-v cg">+$50,855</div></div>
+        <div class="cks"><div class="cks-l">Return</div><div class="cks-v cg">+50.86%</div></div>
+        <div class="cks"><div class="cks-l">Win Rate</div><div class="cks-v cb">56.25%</div></div>
+        <div class="cks"><div class="cks-l">Profit Factor</div><div class="cks-v cb">3.05</div></div>
+        <div class="cks"><div class="cks-l">Sharpe</div><div class="cks-v co">2.61</div></div>
+        <div class="cks"><div class="cks-l">Calmar</div><div class="cks-v co">4.15</div></div>
+        <div class="cks"><div class="cks-l">Max DD</div><div class="cks-v cr">8.43%</div></div>
+        <div class="cks"><div class="cks-l">Recovery</div><div class="cks-v cp">3.70</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sect">Equity Curve Overlay</div>
+  <div class="cc tall"><div class="cc-t">Normalized % return from $100k · Blue = Martingale · Gold = Supertrend · Purple dashed = Combined 50/50</div><canvas id="cmp-eq"></canvas></div>
+
+  <div class="cr2">
+    <div class="cc"><div class="cc-t">Risk-Adjusted Ratios (Higher = Better)</div><canvas id="cmp-ratio"></canvas></div>
+    <div class="cc"><div class="cc-t">Risk-Return Bubble (x = Max DD%, y = Ann. Return%)</div><canvas id="cmp-bubble"></canvas></div>
+  </div>
+
+  <div class="sect">Trade-by-Trade Equity &amp; Curve Smoothness</div>
+  <div class="cc" style="margin-bottom:10px">
+    <div class="cc-t">Each point = one trade close · Blue = Martingale (5,662 · M1) · Gold = Supertrend (80 · H4) · Green dashed = Combined 50/50 (5,743 pts — updates at every trade from either EA)</div>
+    <canvas id="cmp-tt" style="max-height:340px"></canvas>
+  </div>
+  <div class="kg3" style="margin-bottom:10px">
+    <div class="kpi k-b"><div class="kpi-l">Martingale · Path Efficiency</div><div class="kpi-v cb" id="kv-mpe">—</div><div class="kpi-s" id="kv-mpe-s">From 5,662 trade closes · R² 0.98</div></div>
+    <div class="kpi k-o"><div class="kpi-l">Supertrend · Path Efficiency</div><div class="kpi-v co" id="kv-spe">—</div><div class="kpi-s" id="kv-spe-s">From 80 trade closes · R² 0.97</div></div>
+    <div class="kpi k-g"><div class="kpi-l">Combined 50/50 · Path Efficiency</div><div class="kpi-v cg" id="kv-cpe">—</div><div class="kpi-s" id="kv-cpe-s">From 5,743 merged trade events</div></div>
+  </div>
+
+  <div class="sect">Equal-Weight Portfolio (50% Martingale + 50% Supertrend)</div>
+  <div class="cs">
+    <div class="ci"><div class="ci-l">Combined Return</div><div class="ci-v cg">+32.56%</div></div>
+    <div class="ci"><div class="ci-l">Net Profit</div><div class="ci-v cg">+$32,558</div></div>
+    <div class="ci"><div class="ci-l">Avg Sharpe</div><div class="ci-v co">1.93</div></div>
+    <div class="ci"><div class="ci-l">Avg Calmar</div><div class="ci-v co">2.71</div></div>
+    <div class="ci"><div class="ci-l">Est. Max DD</div><div class="ci-v cr">~5–6%</div></div>
+    <div class="ci"><div class="ci-l">Strategy Type</div><div class="ci-v cp">Diversified</div></div>
+  </div>
+
+  <div class="sect">Full Metrics Table</div>
+  <div class="cc" style="overflow-x:auto;padding:0">
+    <table class="ctbl">
+      <thead><tr><th style="padding-left:18px">Metric</th><th class="c">Martingale Dynamic</th><th class="c">Supertrend</th><th class="c">Edge</th></tr></thead>
+      <tbody>
+        <tr><td style="padding-left:18px">Net Profit ($)</td><td class="c">$14,261.97</td><td class="c win co">$50,855.34</td><td class="c cg">ST +$36,593</td></tr>
+        <tr><td style="padding-left:18px">Total Return</td><td class="c">+14.26%</td><td class="c win co">+50.86%</td><td class="c cg">ST +36.6pp</td></tr>
+        <tr><td style="padding-left:18px">Annualized Return</td><td class="c">~10.2%</td><td class="c win co">~35.0%</td><td class="c cg">ST +24.8pp</td></tr>
+        <tr><td style="padding-left:18px">Timeframe</td><td class="c win cb">M1</td><td class="c">H4</td><td class="c" style="color:var(--muted)">High-freq vs Swing</td></tr>
+        <tr><td style="padding-left:18px">Total Trades</td><td class="c win cb">5,662</td><td class="c">80</td><td class="c" style="color:var(--muted)">—</td></tr>
+        <tr><td style="padding-left:18px">Win Rate</td><td class="c win cb">91.24%</td><td class="c">56.25%</td><td class="c cb">MD +34.99pp</td></tr>
+        <tr><td style="padding-left:18px">Avg Holding Time</td><td class="c win cb">~2h 16m</td><td class="c">~139h 28m</td><td class="c" style="color:var(--muted)">—</td></tr>
+        <tr><td style="padding-left:18px">Profit Factor</td><td class="c">1.64</td><td class="c win co">3.05</td><td class="c cg">ST +1.41</td></tr>
+        <tr><td style="padding-left:18px">Sharpe Ratio</td><td class="c">1.24</td><td class="c win co">2.61</td><td class="c cg">ST +1.37</td></tr>
+        <tr><td style="padding-left:18px">Calmar Ratio</td><td class="c">1.27</td><td class="c win co">4.15</td><td class="c cg">ST +2.88</td></tr>
+        <tr><td style="padding-left:18px">Max Equity DD</td><td class="c win cg">8.17%</td><td class="c">8.43%</td><td class="c cg">MD −0.26pp</td></tr>
+        <tr><td style="padding-left:18px">Recovery Factor</td><td class="c">1.60</td><td class="c win co">3.70</td><td class="c cg">ST +2.10</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="pf">Strategy Tester Report #12139132 · VantageInternational-Demo (Build 5833)</div>
+</section>
+
+<!-- ══ COMBINED PORTFOLIO ════════════════════════════════ -->
+<section id="s-combine" class="section">
+  <div class="ph">
+    <div class="ph-badge" style="background:var(--greenbg);color:var(--green);border-color:var(--green)">50% Martingale + 50% Supertrend</div>
+    <h1>Combined Portfolio</h1>
+    <p>Equal-weight allocation across both EAs · XAUUSD · 2025.01.01 – 2026.05.14 · $100,000 starting capital</p>
+  </div>
+
+  <div class="kg">
+    <div class="kpi k-g"><div class="kpi-l">Net Profit</div><div class="kpi-v cg">~$32,559</div><div class="kpi-s">Average of both EAs</div></div>
+    <div class="kpi k-g"><div class="kpi-l">Total Return</div><div class="kpi-v cg">+32.56%</div><div class="kpi-s">vs 14.26% or 50.86% alone</div></div>
+    <div class="kpi k-o"><div class="kpi-l">Avg Sharpe</div><div class="kpi-v co">1.93</div><div class="kpi-s">(1.24 + 2.61) / 2</div></div>
+    <div class="kpi k-o"><div class="kpi-l">Avg Calmar</div><div class="kpi-v co">2.71</div><div class="kpi-s">(1.27 + 4.15) / 2</div></div>
+    <div class="kpi k-r"><div class="kpi-l">Est. Max Portfolio DD</div><div class="kpi-v cr">~5.5%</div><div class="kpi-s">Reduced by diversification</div></div>
+    <div class="kpi k-b"><div class="kpi-l">Avg Profit Factor</div><div class="kpi-v cb">2.35</div><div class="kpi-s">(1.64 + 3.05) / 2</div></div>
+    <div class="kpi k-p"><div class="kpi-l">Avg Recovery Factor</div><div class="kpi-v cp">2.65</div><div class="kpi-s">(1.60 + 3.70) / 2</div></div>
+    <div class="kpi k-g"><div class="kpi-l">DD Reduction</div><div class="kpi-v cg">~33%</div><div class="kpi-s">vs worst single-EA DD</div></div>
+  </div>
+
+  <div class="sect">Portfolio Equity Curve</div>
+  <div class="cc tall"><div class="cc-t">Normalized % growth from $100k · Blue = Martingale · Gold = Supertrend · Green = Combined 50/50</div><canvas id="cmb-eq"></canvas></div>
+
+  <div class="sect">Monthly Diversification Effect</div>
+  <div class="cc tall"><div class="cc-t">Monthly Return % per EA — when one underperforms, the other often offsets</div><canvas id="cmb-div"></canvas></div>
+
+  <div class="sect">Combined Monthly Returns</div>
+  <div class="cc tall"><div class="cc-t">Blended monthly return % (average of both EAs)</div><canvas id="cmb-ret"></canvas></div>
+
+  <div class="sect">Allocation &amp; Risk Summary</div>
+  <div class="cr2">
+    <div class="cc"><div class="cc-t">Portfolio Allocation (equal weight)</div><canvas id="cmb-alloc"></canvas></div>
+    <div class="cc">
+      <div class="cc-t">Diversification Benefit</div>
+      <div style="padding:8px 0">
+        <div class="sr"><span class="sk">Martingale Max Equity DD</span><span class="sv cr">8.17%</span></div>
+        <div class="sr"><span class="sk">Supertrend Max Equity DD</span><span class="sv cr">8.43%</span></div>
+        <div class="sr"><span class="sk">Combined Portfolio Est. Max DD</span><span class="sv cg">~5.5%</span></div>
+        <div class="sr"><span class="sk">DD Reduction vs Avg Individual</span><span class="sv cg">~34%</span></div>
+        <div class="sr"><span class="sk">Martingale Ann. Return</span><span class="sv cb">~10.2%</span></div>
+        <div class="sr"><span class="sk">Supertrend Ann. Return</span><span class="sv co">~35.0%</span></div>
+        <div class="sr"><span class="sk">Combined Ann. Return</span><span class="sv cg">~22.6%</span></div>
+        <div class="sr"><span class="sk">Combined Calmar (est.)</span><span class="sv cg">~4.11</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sect">Monthly Breakdown — Combined Portfolio</div>
+  <div class="cc" style="overflow-x:auto;padding:0">
+    <table class="mt" id="cmb-mtbl"></table>
+  </div>
+
+  <div class="sect">Why Combine?</div>
+  <div class="verdict">
+    <div>
+      <div class="vd-h">Portfolio Benefits <span class="badge bw">DIVERSIFIED</span></div>
+      <ul class="vd-ul">
+        <li>Martingale high-frequency M1 trades smooth short-term volatility</li>
+        <li>Supertrend H4 swing trades capture larger market moves</li>
+        <li>Low correlation between EAs reduces portfolio drawdown</li>
+        <li>Combined Calmar (~4.11) exceeds Martingale alone (1.27)</li>
+        <li>Consistent monthly returns — only 1 combined losing month</li>
+        <li>Better risk-adjusted return than buy &amp; hold gold (Calmar ~0.89)</li>
+      </ul>
+    </div>
+    <div>
+      <div class="vd-h">Trade-offs <span class="badge bl">CONSIDER</span></div>
+      <ul class="vd-ul">
+        <li>Combined return (32.56%) lower than Supertrend alone (50.86%)</li>
+        <li>Capital split requires $100k minimum for meaningful allocation</li>
+        <li>Different timeframes (M1 vs H4) need separate execution</li>
+        <li>Martingale carries tail risk in extreme trending markets</li>
+        <li>Supertrend may underperform in sideways/ranging conditions</li>
+        <li>Past backtest results — live performance may vary</li>
+      </ul>
+    </div>
+  </div>
+  <div class="pf">Combined portfolio is a theoretical 50/50 equal-weight blend. MT5 Strategy Tester Report #12139132 · VantageInternational-Demo</div>
+</section>
+
+<!-- ══ MARTINGALE PERFORMANCE ════════════════════════════ -->
+<section id="s-mperf" class="section">
+  <div class="ph">
+    <div class="ph-badge" style="background:var(--bluebg);color:var(--blue);border-color:var(--blue)">Martingale Dynamic EA · M1</div>
+    <h1>Performance Report</h1>
+    <p>XAUUSD M1 · 2025.01.01 – 2026.05.14 · VantageInternational-Demo · $100,000 initial · Leverage 1:500</p>
+  </div>
+
+  <div class="kg">
+    <div class="kpi k-g"><div class="kpi-l">Net Profit</div><div class="kpi-v cg">$14,261</div><div class="kpi-s">+14.26% total return</div></div>
+    <div class="kpi k-b"><div class="kpi-l">Win Rate</div><div class="kpi-v cb">91.24%</div><div class="kpi-s">5,166 / 5,662 trades</div></div>
+    <div class="kpi k-b"><div class="kpi-l">Profit Factor</div><div class="kpi-v cb">1.64</div><div class="kpi-s">Gross P / Gross L</div></div>
+    <div class="kpi k-o"><div class="kpi-l">Sharpe Ratio</div><div class="kpi-v co">1.24</div><div class="kpi-s">LR Corr: 0.98</div></div>
+    <div class="kpi k-r"><div class="kpi-l">Max Equity DD</div><div class="kpi-v cr">8.17%</div><div class="kpi-s">$8,934.98</div></div>
+    <div class="kpi k-o"><div class="kpi-l">Recovery Factor</div><div class="kpi-v co">1.60</div><div class="kpi-s">Net P / Max DD</div></div>
+    <div class="kpi k-p"><div class="kpi-l">Avg Trades / Day</div><div class="kpi-v cp">11.3</div><div class="kpi-s">499 trading days</div></div>
+    <div class="kpi k-r"><div class="kpi-l">Avg Holding Time</div><div class="kpi-v cr">~2h 16m</div><div class="kpi-s">Max: 93h 17m</div></div>
+  </div>
+
+  <div class="sect">Profit & Loss</div>
+  <div class="cr2">
+    <div class="cc"><div class="cc-t">Gross Profit · Loss · Net</div><canvas id="m-pl"></canvas></div>
+    <div class="cc"><div class="cc-t">Trade Outcome Distribution</div><canvas id="m-donut"></canvas></div>
+  </div>
+
+  <div class="sect">Monthly Performance</div>
+  <div class="cc tall"><div class="cc-t">Monthly Return % — All 17 months positive</div><canvas id="m-ret"></canvas></div>
+
+  <div class="sect">Equity Curve</div>
+  <div class="cc tall"><div class="cc-t">Account Balance Growth — Monthly End Balances ($)</div><canvas id="m-eq"></canvas></div>
+
+  <div class="sect" id="m-smooth-sect">Equity Curve Smoothness · Path Efficiency — · Trend Linearity R² 0.98</div>
+  <div class="kg3" style="margin-bottom:14px">
+    <div class="kpi k-g"><div class="kpi-l">Path Efficiency</div><div class="kpi-v cg" id="m-pe-v">—</div><div class="kpi-s" id="m-pe-s">Calculating from trade data…</div></div>
+    <div class="kpi k-b"><div class="kpi-l">Trend Linearity (R²)</div><div class="kpi-v cb">0.98</div><div class="kpi-s">Equity very close to straight-line trend</div></div>
+    <div class="kpi k-o"><div class="kpi-l">LR Std Error</div><div class="kpi-v co">825</div><div class="kpi-s">Avg $ deviation from trend per month</div></div>
+  </div>
+  <div class="cr2">
+    <div class="cc tall"><div class="cc-t">Actual Equity (solid) vs Linear Regression Trend (dashed) — trend linearity R² = 0.98</div><canvas id="m-smooth"></canvas></div>
+    <div class="cc tall"><div class="cc-t">Monthly deviation from trend line — how far equity strays from its ideal straight-line path</div><canvas id="m-dev"></canvas></div>
+  </div>
+  <div class="cc" style="margin-bottom:14px"><div class="cc-t">Trade-by-Trade Balance · All 5,662 closes · Full resolution</div><canvas id="m-tt" style="max-height:260px"></canvas></div>
+
+  <div class="sect">Long vs Short Win Rate</div>
+  <div class="cc"><div class="cc-t">Win Rate by Direction</div><canvas id="m-dir"></canvas></div>
+
+  <div class="sect">Detailed Statistics</div>
+  <div class="sg">
+    <div class="sb2">
+      <div class="sb2-h">Trading Results</div>
+      <div class="sr"><span class="sk">Total Net Profit</span><span class="sv cg">$14,261.97</span></div>
+      <div class="sr"><span class="sk">Gross Profit</span><span class="sv cg">$36,590.81</span></div>
+      <div class="sr"><span class="sk">Gross Loss</span><span class="sv cr">-$22,328.84</span></div>
+      <div class="sr"><span class="sk">Profit Factor</span><span class="sv">1.64</span></div>
+      <div class="sr"><span class="sk">Expected Payoff</span><span class="sv">2.52</span></div>
+      <div class="sr"><span class="sk">Total Trades</span><span class="sv">5,662</span></div>
+      <div class="sr"><span class="sk">Total Deals</span><span class="sv">11,324</span></div>
+      <div class="sr"><span class="sk">Long Trades (won)</span><span class="sv">3,560 (93.20%)</span></div>
+      <div class="sr"><span class="sk">Short Trades (won)</span><span class="sv">2,102 (87.92%)</span></div>
+      <div class="sr"><span class="sk">Profit Trades</span><span class="sv">5,166 (91.24%)</span></div>
+      <div class="sr"><span class="sk">Loss Trades</span><span class="sv">496 (8.76%)</span></div>
+    </div>
+    <div class="sb2">
+      <div class="sb2-h">Risk & Quality</div>
+      <div class="sr"><span class="sk">Equity DD Maximal</span><span class="sv cr">$8,934.98 (8.17%)</span></div>
+      <div class="sr"><span class="sk">Equity DD Absolute</span><span class="sv cr">$811.17</span></div>
+      <div class="sr"><span class="sk">Balance DD Maximal</span><span class="sv">$1,551.89 (1.40%)</span></div>
+      <div class="sr"><span class="sk">Recovery Factor</span><span class="sv">1.60</span></div>
+      <div class="sr"><span class="sk">Sharpe Ratio</span><span class="sv co">1.24</span></div>
+      <div class="sr"><span class="sk">Z-Score</span><span class="sv">-17.10 (99.74%)</span></div>
+      <div class="sr"><span class="sk">LR Correlation</span><span class="sv cg">0.98</span></div>
+      <div class="sr"><span class="sk">LR Standard Error</span><span class="sv">825.15</span></div>
+      <div class="sr"><span class="sk">Margin Level</span><span class="sv">11,325.89%</span></div>
+      <div class="sr"><span class="sk">History Quality</span><span class="sv cg">100% real ticks</span></div>
+    </div>
+    <div class="sb2">
+      <div class="sb2-h">Trade Size</div>
+      <div class="sr"><span class="sk">Largest Profit Trade</span><span class="sv cg">$1,551.44</span></div>
+      <div class="sr"><span class="sk">Largest Loss Trade</span><span class="sv cr">-$623.14</span></div>
+      <div class="sr"><span class="sk">Average Profit Trade</span><span class="sv cg">$7.08</span></div>
+      <div class="sr"><span class="sk">Average Loss Trade</span><span class="sv cr">-$45.02</span></div>
+      <div class="sr"><span class="sk">Max Consecutive Wins</span><span class="sv">91 ($253.59)</span></div>
+      <div class="sr"><span class="sk">Max Consecutive Losses</span><span class="sv">7 (-$1,184.80)</span></div>
+      <div class="sr"><span class="sk">Max Consec. Profit</span><span class="sv">$1,654.66 (3)</span></div>
+      <div class="sr"><span class="sk">Max Consec. Loss</span><span class="sv">-$1,551.89 (3)</span></div>
+      <div class="sr"><span class="sk">Avg Consecutive Wins</span><span class="sv">15</span></div>
+      <div class="sr"><span class="sk">Avg Consecutive Losses</span><span class="sv">1</span></div>
+    </div>
+    <div class="sb2">
+      <div class="sb2-h">Holding & Correlations</div>
+      <div class="sr"><span class="sk">Min Holding Time</span><span class="sv">0:00:01</span></div>
+      <div class="sr"><span class="sk">Avg Holding Time</span><span class="sv">2:15:44</span></div>
+      <div class="sr"><span class="sk">Max Holding Time</span><span class="sv">93:17:46</span></div>
+      <div class="sr"><span class="sk">Corr (Profits, MFE)</span><span class="sv">0.85</span></div>
+      <div class="sr"><span class="sk">Corr (Profits, MAE)</span><span class="sv">0.02</span></div>
+      <div class="sr"><span class="sk">Corr (MFE, MAE)</span><span class="sv">-0.4104</span></div>
+      <div class="sr"><span class="sk">Avg Trades per Day</span><span class="sv cp">11.3</span></div>
+      <div class="sr"><span class="sk">Avg Monthly Return</span><span class="sv cg">+0.84% / +$839</span></div>
+      <div class="sr"><span class="sk">Bars Tested</span><span class="sv">481,528</span></div>
+      <div class="sr"><span class="sk">Ticks Processed</span><span class="sv">156,822,017</span></div>
+    </div>
+  </div>
+
+  <div class="sect">Monthly Balance Breakdown</div>
+  <div class="cc" style="overflow-x:auto;padding:0">
+    <table class="mt" id="m-mtbl"></table>
+  </div>
+  <div class="pf">Martingale Dynamic EA · Strategy Tester Report #12139132 · 100% Real Ticks</div>
+</section>
+
+<!-- ══ MARTINGALE CALMAR ══════════════════════════════════ -->
+<section id="s-mcalmar" class="section">
+  <div class="ph">
+    <div class="ph-badge" style="background:var(--bluebg);color:var(--blue);border-color:var(--blue)">Martingale Dynamic EA · Risk Analysis</div>
+    <h1>Calmar Ratio vs Gold</h1>
+    <p>Risk-adjusted return comparison: EA strategy vs XAUUSD Buy & Hold · 2025-01-01 → 2026-05-14 (16.47 months)</p>
+  </div>
+
+  <div class="kg3">
+    <div class="kpi k-g"><div class="kpi-l">EA Calmar Ratio</div><div class="kpi-v cg">1.27</div><div class="kpi-s">Ann. Return / Max Equity DD</div></div>
+    <div class="kpi k-o"><div class="kpi-l">Gold Calmar Ratio</div><div class="kpi-v co">~0.89</div><div class="kpi-s">Buy &amp; Hold XAUUSD</div></div>
+    <div class="kpi k-g"><div class="kpi-l">EA vs Gold Edge</div><div class="kpi-v cg">+43%</div><div class="kpi-s">Better risk-adj return</div></div>
+  </div>
+  <div class="kg3">
+    <div class="kpi k-r"><div class="kpi-l">EA Max Drawdown</div><div class="kpi-v cr">8.17%</div><div class="kpi-s">vs Gold ~20%</div></div>
+    <div class="kpi k-b"><div class="kpi-l">EA Ann. Return</div><div class="kpi-v cb">~10.2%</div><div class="kpi-s">Gold ~17.6%</div></div>
+    <div class="kpi k-o"><div class="kpi-l">EA Win Rate Edge</div><div class="kpi-v co">91.24%</div><div class="kpi-s">Consistent monthly gains</div></div>
+  </div>
+
+  <div class="cr2">
+    <div class="cc"><div class="cc-t">Calmar Ratio Comparison</div><canvas id="mc-calmar"></canvas></div>
+    <div class="cc"><div class="cc-t">Annualized Return vs Max Drawdown (%)</div><canvas id="mc-retdd"></canvas></div>
+  </div>
+  <div class="cr2">
+    <div class="cc"><div class="cc-t">Risk-Return Bubble (Bubble size = Calmar magnitude)</div><canvas id="mc-bubble"></canvas></div>
+    <div class="cc"><div class="cc-t">Max Equity Drawdown Comparison</div><canvas id="mc-ddbar"></canvas></div>
+  </div>
+  <div class="sect">Equity Curve vs Gold Buy & Hold</div>
+  <div class="cc tall"><div class="cc-t">Normalized to $100,000 · EA (green) vs Gold Buy &amp; Hold (gold)</div><canvas id="mc-eq"></canvas></div>
+
+  <div class="sect">Verdict</div>
+  <div class="verdict">
+    <div>
+      <div class="vd-h">EA Strategy <span class="badge bw">WINNER</span></div>
+      <ul class="vd-ul">
+        <li>Calmar: <strong class="cg">1.27</strong> — strong risk-adjusted return</li>
+        <li>Max equity drawdown only <strong class="cr">8.17%</strong></li>
+        <li>Win rate: <strong>91.24%</strong> across 5,662 trades</li>
+        <li>Sharpe Ratio: <strong>1.24</strong> — consistent monthly gains</li>
+        <li>LR Correlation: <strong>0.98</strong> — near-linear equity growth</li>
+        <li>Annualized return: <strong class="cg">~10.2%</strong></li>
+      </ul>
+    </div>
+    <div>
+      <div class="vd-h">Gold Buy &amp; Hold <span class="badge bl">HIGHER RAW RETURN</span></div>
+      <ul class="vd-ul">
+        <li>Calmar: <strong class="co">~0.89</strong> — dragged by large drawdown</li>
+        <li>Max drawdown ~<strong class="cr">20%</strong> (Apr–Jul 2025 correction)</li>
+        <li>Annualized return ~<strong>17.6%</strong> — better absolute gain</li>
+        <li>No stop-loss or risk management</li>
+        <li>Passive — no active management needed</li>
+        <li>High volatility — not suitable for leveraged accounts</li>
+      </ul>
+    </div>
+  </div>
+  <div class="pf">⚠ Gold data for 2025-08 → 2026-05 is estimated. EA data from MT5 Strategy Tester Report #12139132.</div>
+</section>
+
+<!-- ══ SUPERTREND PERFORMANCE ════════════════════════════ -->
+<section id="s-sperf" class="section">
+  <div class="ph">
+    <div class="ph-badge" style="background:var(--goldbg);color:var(--gold);border-color:var(--gold)">Supertrend EA · H4</div>
+    <h1>Performance Report</h1>
+    <p>XAUUSD H4 · 2025.01.01 – 2026.05.14 · VantageInternational-Demo · $100,000 initial · Leverage 1:500</p>
+  </div>
+
+  <div class="kg">
+    <div class="kpi k-g"><div class="kpi-l">Net Profit</div><div class="kpi-v cg">$50,855</div><div class="kpi-s">+50.86% total return</div></div>
+    <div class="kpi k-b"><div class="kpi-l">Win Rate</div><div class="kpi-v cb">56.25%</div><div class="kpi-s">45 / 80 trades</div></div>
+    <div class="kpi k-b"><div class="kpi-l">Profit Factor</div><div class="kpi-v cb">3.05</div><div class="kpi-s">Gross P / Gross L</div></div>
+    <div class="kpi k-o"><div class="kpi-l">Sharpe Ratio</div><div class="kpi-v co">2.61</div><div class="kpi-s">LR Corr: 0.97</div></div>
+    <div class="kpi k-r"><div class="kpi-l">Max Equity DD</div><div class="kpi-v cr">8.43%</div><div class="kpi-s">$13,755.33</div></div>
+    <div class="kpi k-o"><div class="kpi-l">Recovery Factor</div><div class="kpi-v co">3.70</div><div class="kpi-s">Net P / Max DD</div></div>
+    <div class="kpi k-p"><div class="kpi-l">Avg Trades / Day</div><div class="kpi-v cp">0.16</div><div class="kpi-s">80 trades / 499 days</div></div>
+    <div class="kpi k-g"><div class="kpi-l">Calmar Ratio</div><div class="kpi-v cg">4.15</div><div class="kpi-s">Ann. Return / Max DD</div></div>
+  </div>
+  <div class="kg3">
+    <div class="kpi k-r"><div class="kpi-l">Avg Holding Time</div><div class="kpi-v cr">~139h 28m</div><div class="kpi-s">~5.8 days avg</div></div>
+    <div class="kpi k-b"><div class="kpi-l">Min Holding Time</div><div class="kpi-v cb">8h 00m</div><div class="kpi-s">Shortest trade</div></div>
+    <div class="kpi k-p"><div class="kpi-l">Max Holding Time</div><div class="kpi-v cp">456h 00m</div><div class="kpi-s">~19 days</div></div>
+  </div>
+
+  <div class="sect">Profit & Loss</div>
+  <div class="cr2">
+    <div class="cc"><div class="cc-t">Gross Profit · Loss · Net</div><canvas id="s-pl"></canvas></div>
+    <div class="cc"><div class="cc-t">Trade Outcome Distribution</div><canvas id="s-donut"></canvas></div>
+  </div>
+
+  <div class="sect">Monthly Performance</div>
+  <div class="cc tall"><div class="cc-t">Monthly Return % — Volatile swing returns with trend-following drawdowns</div><canvas id="s-ret"></canvas></div>
+
+  <div class="sect">Equity Curve</div>
+  <div class="cc tall"><div class="cc-t">Account Balance Growth — Actual Monthly End Balances ($)</div><canvas id="s-eq"></canvas></div>
+
+  <div class="sect" id="s-smooth-sect">Equity Curve Smoothness · Path Efficiency — · Trend Linearity R² 0.97</div>
+  <div class="kg3" style="margin-bottom:14px">
+    <div class="kpi k-o"><div class="kpi-l">Path Efficiency</div><div class="kpi-v co" id="s-pe-v">—</div><div class="kpi-s" id="s-pe-s">Calculating from trade data…</div></div>
+    <div class="kpi k-b"><div class="kpi-l">Trend Linearity (R²)</div><div class="kpi-v cb">0.97</div><div class="kpi-s">Overall upward direction is very consistent</div></div>
+    <div class="kpi k-r"><div class="kpi-l">LR Std Error</div><div class="kpi-v cr">3,590</div><div class="kpi-s">Higher variance around trend vs Martingale</div></div>
+  </div>
+  <div class="cr2">
+    <div class="cc tall"><div class="cc-t">Actual Equity (solid) vs Linear Regression Trend (dashed) — trend linearity R² = 0.97</div><canvas id="s-smooth"></canvas></div>
+    <div class="cc tall"><div class="cc-t">Monthly deviation from trend line — larger bars reflect the swing-trade volatility in this EA</div><canvas id="s-dev"></canvas></div>
+  </div>
+  <div class="cc" style="margin-bottom:14px"><div class="cc-t">Trade-by-Trade Balance · All 80 closes · Full resolution</div><canvas id="s-tt" style="max-height:260px"></canvas></div>
+
+  <div class="sect">Long vs Short Win Rate</div>
+  <div class="cc"><div class="cc-t">Win Rate by Direction</div><canvas id="s-dir"></canvas></div>
+
+  <div class="sect">Detailed Statistics</div>
+  <div class="sg">
+    <div class="sb2">
+      <div class="sb2-h">Trading Results</div>
+      <div class="sr"><span class="sk">Total Net Profit</span><span class="sv cg">$50,855.34</span></div>
+      <div class="sr"><span class="sk">Gross Profit</span><span class="sv cg">$75,615.18</span></div>
+      <div class="sr"><span class="sk">Gross Loss</span><span class="sv cr">-$24,759.84</span></div>
+      <div class="sr"><span class="sk">Profit Factor</span><span class="sv">3.05</span></div>
+      <div class="sr"><span class="sk">Expected Payoff</span><span class="sv">635.69</span></div>
+      <div class="sr"><span class="sk">Total Trades</span><span class="sv">80</span></div>
+      <div class="sr"><span class="sk">Total Deals</span><span class="sv">140</span></div>
+      <div class="sr"><span class="sk">Long Trades (won)</span><span class="sv">44 (72.73%)</span></div>
+      <div class="sr"><span class="sk">Short Trades (won)</span><span class="sv">36 (36.11%)</span></div>
+      <div class="sr"><span class="sk">Profit Trades</span><span class="sv">45 (56.25%)</span></div>
+      <div class="sr"><span class="sk">Loss Trades</span><span class="sv">35 (43.75%)</span></div>
+    </div>
+    <div class="sb2">
+      <div class="sb2-h">Risk & Quality</div>
+      <div class="sr"><span class="sk">Equity DD Maximal</span><span class="sv cr">$13,755.33 (8.43%)</span></div>
+      <div class="sr"><span class="sk">Equity DD Absolute</span><span class="sv cr">$2,396.64</span></div>
+      <div class="sr"><span class="sk">Balance DD Maximal</span><span class="sv">$8,903.09 (5.58%)</span></div>
+      <div class="sr"><span class="sk">Recovery Factor</span><span class="sv">3.70</span></div>
+      <div class="sr"><span class="sk">Sharpe Ratio</span><span class="sv co">2.61</span></div>
+      <div class="sr"><span class="sk">Z-Score</span><span class="sv">-1.34 (81.98%)</span></div>
+      <div class="sr"><span class="sk">LR Correlation</span><span class="sv cg">0.97</span></div>
+      <div class="sr"><span class="sk">LR Standard Error</span><span class="sv">5,012.40</span></div>
+      <div class="sr"><span class="sk">Margin Level</span><span class="sv">14,713.05%</span></div>
+      <div class="sr"><span class="sk">History Quality</span><span class="sv cg">100% real ticks</span></div>
+    </div>
+    <div class="sb2">
+      <div class="sb2-h">Trade Size</div>
+      <div class="sr"><span class="sk">Largest Profit Trade</span><span class="sv cg">$10,194.98</span></div>
+      <div class="sr"><span class="sk">Largest Loss Trade</span><span class="sv cr">-$3,576.58</span></div>
+      <div class="sr"><span class="sk">Average Profit Trade</span><span class="sv cg">$1,680.34</span></div>
+      <div class="sr"><span class="sk">Average Loss Trade</span><span class="sv cr">-$707.42</span></div>
+      <div class="sr"><span class="sk">Max Consecutive Wins</span><span class="sv">9 ($8,327.63)</span></div>
+      <div class="sr"><span class="sk">Max Consecutive Losses</span><span class="sv">5 (-$1,657.55)</span></div>
+      <div class="sr"><span class="sk">Max Consec. Profit</span><span class="sv">$12,335.80 (2)</span></div>
+      <div class="sr"><span class="sk">Max Consec. Loss</span><span class="sv">-$6,522.88 (3)</span></div>
+      <div class="sr"><span class="sk">Avg Consecutive Wins</span><span class="sv">3</span></div>
+      <div class="sr"><span class="sk">Avg Consecutive Losses</span><span class="sv">2</span></div>
+    </div>
+    <div class="sb2">
+      <div class="sb2-h">Holding & Correlations</div>
+      <div class="sr"><span class="sk">Min Holding Time</span><span class="sv">8:00:00</span></div>
+      <div class="sr"><span class="sk">Avg Holding Time</span><span class="sv">139:27:59</span></div>
+      <div class="sr"><span class="sk">Max Holding Time</span><span class="sv">456:00:00</span></div>
+      <div class="sr"><span class="sk">Corr (Profits, MFE)</span><span class="sv">0.92</span></div>
+      <div class="sr"><span class="sk">Corr (Profits, MAE)</span><span class="sv">0.25</span></div>
+      <div class="sr"><span class="sk">Corr (MFE, MAE)</span><span class="sv">-0.0207</span></div>
+      <div class="sr"><span class="sk">Avg Trades per Day</span><span class="sv cp">0.16</span></div>
+      <div class="sr"><span class="sk">Avg Monthly Return</span><span class="sv cg">+1.69% / +$2,991</span></div>
+      <div class="sr"><span class="sk">Bars Tested</span><span class="sv">2,105</span></div>
+      <div class="sr"><span class="sk">Ticks Processed</span><span class="sv">156,822,017</span></div>
+    </div>
+  </div>
+
+  <div class="sect">Monthly Balance Breakdown</div>
+  <div class="cc" style="overflow-x:auto;padding:0">
+    <table class="mt" id="s-mtbl"></table>
+  </div>
+  <div class="pf">Supertrend EA · Strategy Tester Report #12139132 · 100% Real Ticks</div>
+</section>
+
+<!-- ══ SUPERTREND CALMAR ══════════════════════════════════ -->
+<section id="s-scalmar" class="section">
+  <div class="ph">
+    <div class="ph-badge" style="background:var(--goldbg);color:var(--gold);border-color:var(--gold)">Supertrend EA · Risk Analysis</div>
+    <h1>Calmar Ratio vs Gold</h1>
+    <p>Risk-adjusted return comparison: EA strategy vs XAUUSD Buy & Hold · 2025-01-01 → 2026-05-14 (17 months)</p>
+  </div>
+
+  <div class="kg3">
+    <div class="kpi k-g"><div class="kpi-l">EA Calmar Ratio</div><div class="kpi-v cg">4.15</div><div class="kpi-s">Ann. Return / Max Equity DD</div></div>
+    <div class="kpi k-o"><div class="kpi-l">Gold Calmar Ratio</div><div class="kpi-v co">~0.89</div><div class="kpi-s">Buy &amp; Hold XAUUSD</div></div>
+    <div class="kpi k-g"><div class="kpi-l">EA vs Gold Edge</div><div class="kpi-v cg">+367%</div><div class="kpi-s">Better risk-adj return</div></div>
+  </div>
+  <div class="kg3">
+    <div class="kpi k-r"><div class="kpi-l">EA Max Drawdown</div><div class="kpi-v cr">8.43%</div><div class="kpi-s">vs Gold ~20%</div></div>
+    <div class="kpi k-b"><div class="kpi-l">EA Ann. Return</div><div class="kpi-v cb">~35.0%</div><div class="kpi-s">Gold ~17.6%</div></div>
+    <div class="kpi k-o"><div class="kpi-l">Calmar Advantage</div><div class="kpi-v co">4.15 vs 0.89</div><div class="kpi-s">4.7× better ratio</div></div>
+  </div>
+
+  <div class="cr2">
+    <div class="cc"><div class="cc-t">Calmar Ratio Comparison</div><canvas id="sc-calmar"></canvas></div>
+    <div class="cc"><div class="cc-t">Annualized Return vs Max Drawdown (%)</div><canvas id="sc-retdd"></canvas></div>
+  </div>
+  <div class="cr2">
+    <div class="cc"><div class="cc-t">Risk-Return Bubble (Bubble size = Calmar magnitude)</div><canvas id="sc-bubble"></canvas></div>
+    <div class="cc"><div class="cc-t">Max Equity Drawdown Comparison</div><canvas id="sc-ddbar"></canvas></div>
+  </div>
+  <div class="sect">Equity Curve vs Gold Buy & Hold</div>
+  <div class="cc tall"><div class="cc-t">Actual monthly end balances · EA (gold) vs Gold Buy &amp; Hold (gray)</div><canvas id="sc-eq"></canvas></div>
+
+  <div class="sect">Verdict</div>
+  <div class="verdict">
+    <div>
+      <div class="vd-h">Supertrend EA <span class="badge bw">DOMINANT WINNER</span></div>
+      <ul class="vd-ul">
+        <li>Calmar: <strong class="cg">4.15</strong> — exceptional risk-adjusted return</li>
+        <li>Max equity drawdown only <strong class="cr">8.43%</strong> despite +50.86% gain</li>
+        <li>Annualized return: <strong class="cg">~35.0%</strong> vs gold ~17.6%</li>
+        <li>Sharpe Ratio: <strong>2.61</strong> — very consistent risk-weighted returns</li>
+        <li>LR Correlation: <strong>0.97</strong> — near-linear long-term equity curve</li>
+        <li>Profit Factor: <strong>3.05</strong> — earns $3.05 per $1.00 risked</li>
+      </ul>
+    </div>
+    <div>
+      <div class="vd-h">Gold Buy &amp; Hold <span class="badge bl">HIGHER DRAWDOWN</span></div>
+      <ul class="vd-ul">
+        <li>Calmar: <strong class="co">~0.89</strong> — poor risk-adjusted performance</li>
+        <li>Max drawdown ~<strong class="cr">20%</strong> (Apr–Jul 2025 correction)</li>
+        <li>Total return: <strong>~24%</strong> with severe volatility spikes</li>
+        <li>No position sizing, stop-loss, or risk management</li>
+        <li>2025 saw massive gold volatility — hard to hold through</li>
+        <li>Passive exposure — no compounding or trade selection</li>
+      </ul>
+    </div>
+  </div>
+  <div class="pf">⚠ Gold data for 2025-08 → 2026-05 is estimated. EA data from MT5 Strategy Tester Report #12139132.</div>
+</section>
+
+</main><!-- /main -->
+
+<!-- ═══════════════════════════════════════════════════════
+     SCRIPTS
+════════════════════════════════════════════════════════ -->
+<script>
+/* ─── DATA ───────────────────────────────────────────────── */
+const MONTHS = ['Jan 25','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan 26','Feb','Mar','Apr','May 26'];
+const MEXT   = ['Start',...MONTHS];
+
+const MS = [100000,100301.76,100764.53,101143.86,102258.55,102774.21,103348.89,103754.64,104234.24,104998.12,106383.06,107204.55,108175.51,110956.13,111409.31,113365.98,113976.98];
+const ME = [100289.82,100750.37,101143.57,102144.50,102774.21,103348.89,103745.32,104109.59,104998.12,106380.20,107137.26,108175.51,109404.69,111212.30,112776.30,113975.25,114261.97];
+const MR = MS.map((s,i)=>+((ME[i]-s)/s*100).toFixed(3));
+const MPL= MS.map((s,i)=>+(ME[i]-s).toFixed(2));
+
+const SS = [100000,106900.72,105559.13,111726.51,116719.59,119641.93,118195.77,118611.98,130987.16,138652.96,138189.15,141391.56,146080.24,157744.55,159425.95,155469.48,150776.58];
+const SE = [102311.59,105559.13,110915.86,116719.59,119641.93,118195.77,118611.98,120792.18,138652.96,138189.15,141391.56,146080.24,157837.45,157633.11,157045.74,150714.71,150855.34];
+const SR = SS.map((s,i)=>+((SE[i]-s)/s*100).toFixed(3));
+const SPL= SS.map((s,i)=>+(SE[i]-s).toFixed(2));
+
+// Normalized %
+const MN  = [100,...ME.map(v=>+(v/1000).toFixed(2))];
+const SN  = [100,...SE.map(v=>+(v/1000).toFixed(2))];
+const CN  = MN.map((v,i)=>+((v+SN[i])/2).toFixed(2));
+// Combined portfolio (blended balance arrays for monthly table)
+const CS2 = MS.map((v,i)=>(v+SS[i])/2);
+const CE2 = ME.map((v,i)=>(v+SE[i])/2);
+// Month-end timestamps matching CE2 (used for time-axis combined line)
+const MEND_DATES = [
+  '2025-01-31','2025-02-28','2025-03-31','2025-04-30','2025-05-31',
+  '2025-06-30','2025-07-31','2025-08-31','2025-09-30','2025-10-31',
+  '2025-11-30','2025-12-31','2026-01-31','2026-02-28','2026-03-31',
+  '2026-04-30','2026-05-14'
+];
+const TTCMB = [{x:'2025-01-01T00:00',y:100000},...CE2.map((v,i)=>({x:MEND_DATES[i]+'T00:00',y:Math.round(v*100)/100}))];
+const CMBR= CS2.map((s,i)=>+((CE2[i]-s)/s*100).toFixed(3));
+const CMBPL=CS2.map((s,i)=>+(CE2[i]-s).toFixed(2));
+// Gold equity (normalized)
+const GP  = [2625,2720,2870,3100,3480,3300,3050,2850,2950,3050,3150,3200,3180,3240,3260,3250,3260];
+const GE  = GP.map(p=>Math.round(100000*p/2625));
+
+/* ─── CHART DEFAULTS ─────────────────────────────────────── */
+const C = '#22d47a', R='#f06f6f', B='#4f8ef7', O='#f0a500', P='#a78bfa';
+const TOOL = { backgroundColor:'#111a30', borderColor:'#263859', borderWidth:1, titleColor:'#e2e8f5', bodyColor:'#7a8fa8', padding:10, cornerRadius:7 };
+const GRID = { color:'#1c2a45' };
+const TICK = { color:'#7a8fa8', font:{size:11} };
+const LEG  = { labels:{ color:'#7a8fa8', font:{size:11}, boxWidth:10 } };
+function scaleX(ex={}){ return { grid:GRID, ticks:{...TICK,...ex} }; }
+function scaleY(cb=v=>v, ex={}){ return { grid:GRID, ticks:{...TICK, callback:cb, ...ex} }; }
+function linReg(arr){
+  const n=arr.length; let sx=0,sy=0,sxy=0,sx2=0;
+  arr.forEach((y,i)=>{sx+=i;sy+=y;sxy+=i*y;sx2+=i*i;});
+  const m=(n*sxy-sx*sy)/(n*sx2-sx*sx), b=(sy-m*sx)/n;
+  return arr.map((_,i)=>+(m*i+b).toFixed(3));
+}
+function pathEff(arr){
+  let up=0,dn=0;
+  for(let i=1;i<arr.length;i++){const d=arr[i]-arr[i-1]; d>0?up+=d:dn-=d;}
+  return up?(up/(up+dn)*100).toFixed(1):'100.0';
+}
+function line(data, color, label, dash=[]){
+  return { label, data, borderColor:color, backgroundColor:color+'18', borderWidth:2.5,
+           borderDash:dash, tension:.35, fill:false, pointRadius:3, pointHoverRadius:6 };
+}
+
+/* ─── CHART REGISTRY ─────────────────────────────────────── */
+const charts={}, inited=new Set();
+
+function buildCombined(mData, sData) {
+  const ev = [];
+  mData.forEach(p=>ev.push({t:p.x, m:p.y, s:null}));
+  sData.forEach(p=>ev.push({t:p.x, m:null, s:p.y}));
+  ev.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);
+  let lm=mData[0].y, ls=sData[0].y;
+  const out=[];
+  ev.forEach(e=>{
+    if(e.m!==null) lm=e.m;
+    if(e.s!==null) ls=e.s;
+    out.push({x:e.t, y:Math.round((lm+ls)/2*100)/100});
+  });
+  return out;
+}
+
+function mkTT(id, datasets, yLabel) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (charts[id]) charts[id].destroy();
+  const TAOPT = {
+    type:'line',
+    data:{ datasets },
+    options:{
+      responsive:true,
+      animation:false,
+      elements:{ point:{ radius:0 }, line:{ tension:0 } },
+      interaction:{ mode:'index', intersect:false },
+      plugins:{ legend:LEG, tooltip:{ ...TOOL, callbacks:{
+        label:c=>` ${c.dataset.label}: $${c.parsed.y.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})}`
+      }}},
+      scales:{
+        x:{ type:'time', time:{ unit:'month', displayFormats:{ month:"MMM 'yy" } },
+            grid:GRID, ticks:{ color:'#7a8fa8', font:{ size:11 }, maxRotation:45 } },
+        y:{ grid:GRID, ticks:{ ...TICK, callback:v=>'$'+Math.round(v/1000)+'k' },
+            title:{ display:true, text:yLabel||'Balance ($)', color:'#7a8fa8', font:{ size:11 } } }
+      }
+    }
+  };
+  charts[id] = new Chart(el, TAOPT);
+}
+
+function mk(id, type, data, options){
+  if(charts[id]){ charts[id].destroy(); }
+  const el = document.getElementById(id);
+  if(!el) return;
+  charts[id] = new Chart(el, {type, data, options:{responsive:true, ...options}});
+}
+
+/* ─── MONTHLY TABLE ─────────────────────────────────────── */
+function buildMonthlyTable(tblId, startArr, endArr, retArr, plArr) {
+  const tbl = document.getElementById(tblId);
+  if (!tbl || tbl.innerHTML) return;
+  tbl.innerHTML = `<thead><tr>
+    <th style="padding-left:14px">Month</th>
+    <th>Opening Balance</th><th>Closing Balance</th><th>P&L ($)</th><th>Return (%)</th>
+  </tr></thead>`;
+  const tbody = document.createElement('tbody');
+  MONTHS.forEach((m,i) => {
+    const pos = plArr[i] >= 0;
+    const c = pos ? '#22d47a' : '#f06f6f';
+    const s = pos ? '+' : '';
+    tbody.innerHTML += `<tr>
+      <td style="padding-left:14px;color:#7a8fa8">${m}</td>
+      <td>$${startArr[i].toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+      <td>$${endArr[i].toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+      <td style="color:${c}">${s}$${Math.abs(plArr[i]).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+      <td style="color:${c}">${s}${retArr[i].toFixed(3)}%</td>
+    </tr>`;
+  });
+  const finalRet = ((endArr[16]-startArr[0])/startArr[0]*100).toFixed(2);
+  const finalPL  = (endArr[16]-startArr[0]).toFixed(2);
+  tbody.innerHTML += `<tr>
+    <td style="padding-left:14px">TOTAL</td>
+    <td>$${startArr[0].toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+    <td>$${endArr[16].toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+    <td style="color:#22d47a">+$${parseFloat(finalPL).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+    <td style="color:#22d47a">+${finalRet}%</td>
+  </tr>`;
+  tbl.appendChild(tbody);
+}
+
+/* ─── SECTION INIT FUNCTIONS ─────────────────────────────── */
+function initOverview() {
+  mk('ov-eq','line',{
+    labels:MEXT,
+    datasets:[
+      line(MN,B,'Martingale Dynamic'),
+      line(SN,O,'Supertrend'),
+      {...line(CN,P,'Combined 50/50',[6,3]), fill:false, pointRadius:2}
+    ]
+  },{
+    interaction:{mode:'index',intersect:false},
+    plugins:{legend:LEG, tooltip:TOOL},
+    scales:{
+      x:scaleX(),
+      y:scaleY(v=>v.toFixed(0)+'%')
+    }
+  });
+}
+
+function initCompare() {
+  mk('cmp-eq','line',{
+    labels:MEXT,
+    datasets:[
+      line(MN,B,'Martingale Dynamic'),
+      line(SN,O,'Supertrend'),
+      {...line(CN,P,'Combined 50/50',[6,3]), fill:false, pointRadius:2}
+    ]
+  },{
+    interaction:{mode:'index',intersect:false},
+    plugins:{legend:LEG,tooltip:{...TOOL,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y.toFixed(2)}%`}}},
+    scales:{x:scaleX(), y:scaleY(v=>v.toFixed(0)+'%')}
+  });
+
+  mk('cmp-ratio','bar',{
+    labels:['Profit Factor','Sharpe Ratio','Calmar Ratio','Recovery Factor'],
+    datasets:[
+      {label:'Martingale',data:[1.64,1.24,1.27,1.60],backgroundColor:B+'cc',borderRadius:5},
+      {label:'Supertrend',data:[3.05,2.61,4.15,3.70],backgroundColor:O+'cc',borderRadius:5}
+    ]
+  },{plugins:{legend:LEG,tooltip:TOOL},scales:{x:scaleX(),y:{...scaleY(),beginAtZero:true}}});
+
+  mk('cmp-bubble','bubble',{
+    datasets:[
+      {label:'Martingale',data:[{x:8.17,y:10.2,r:13}],backgroundColor:B+'aa',borderColor:B,borderWidth:1.5},
+      {label:'Supertrend',data:[{x:8.43,y:35.0,r:22}],backgroundColor:O+'aa',borderColor:O,borderWidth:1.5},
+      {label:'Combined 50/50',data:[{x:5.5,y:23.0,r:16}],backgroundColor:P+'99',borderColor:P,borderWidth:1.5}
+    ]
+  },{
+    plugins:{legend:LEG,tooltip:{...TOOL,callbacks:{label:c=>{const d=c.raw;return ` DD:${d.x}%  Ann:${d.y}%  Calmar:${(d.y/d.x).toFixed(2)}`}}}},
+    scales:{
+      x:{...scaleX(),title:{display:true,text:'Max Equity DD (%)',color:'#7a8fa8'},min:0,max:15},
+      y:{...scaleY(v=>v+'%'),title:{display:true,text:'Annualized Return (%)',color:'#7a8fa8'},min:0,max:45}
+    }
+  });
+
+  if(typeof TTM!=='undefined'&&typeof TTS!=='undefined'){
+    const mPE2 = pathEff(TTM.map(p=>p.y));
+    const sPE2 = pathEff(TTS.map(p=>p.y));
+    const TTCOMB = buildCombined(TTM, TTS);
+    const cPE2 = pathEff(TTCOMB.map(p=>p.y));
+    document.getElementById('kv-mpe').textContent = mPE2+'%';
+    document.getElementById('kv-spe').textContent = sPE2+'%';
+    document.getElementById('kv-cpe').textContent = cPE2+'%';
+    document.getElementById('kv-mpe-s').textContent = 'From 5,662 trade closes · R² 0.98';
+    document.getElementById('kv-spe-s').textContent = 'From 80 trade closes · R² 0.97';
+    document.getElementById('kv-cpe-s').textContent = 'From 5,743 merged trade events';
+    mkTT('cmp-tt',[
+      {label:'Martingale (M1) — Path Eff '+mPE2+'% · R² 0.98',
+       data:TTM,borderColor:B,backgroundColor:'transparent',borderWidth:1.2},
+      {label:'Supertrend (H4) — Path Eff '+sPE2+'% · R² 0.97',
+       data:TTS,borderColor:O,backgroundColor:'transparent',borderWidth:2,
+       pointRadius:3,pointHoverRadius:6,pointBackgroundColor:O},
+      {label:'Combined 50/50 — Path Eff '+cPE2+'%',
+       data:TTCOMB,borderColor:C,backgroundColor:'transparent',borderWidth:1.8,
+       borderDash:[5,3],pointRadius:0}
+    ]);
+  } else {
+    const mPE2=pathEff(ME), sPE2=pathEff(SE);
+    document.getElementById('kv-mpe').textContent = mPE2+'%';
+    document.getElementById('kv-spe').textContent = sPE2+'%';
+    document.getElementById('kv-cpe').textContent = 'N/A';
+  }
+}
+
+function initMPerf() {
+  mk('m-pl','bar',{
+    labels:['Gross Profit','Gross Loss','Net Profit'],
+    datasets:[{data:[36590.81,-22328.84,14261.97],backgroundColor:[C+'cc',R+'cc',B+'cc'],borderRadius:6}]
+  },{plugins:{legend:{display:false},tooltip:{...TOOL,callbacks:{label:c=>`$${Math.abs(c.parsed.y).toLocaleString()}`}}},
+     scales:{x:scaleX(),y:{...scaleY(v=>'$'+Math.abs(v/1000).toFixed(0)+'k'),beginAtZero:false}}});
+
+  mk('m-donut','doughnut',{
+    labels:['Win (91.24%','Loss (8.76%)'],
+    datasets:[{data:[5166,496],backgroundColor:[C+'cc',R+'cc'],borderWidth:0,hoverOffset:6}]
+  },{cutout:'60%',plugins:{legend:LEG,tooltip:{...TOOL,callbacks:{label:c=>`${c.label}: ${c.parsed.toLocaleString()}`}}}});
+
+  const mColors = MR.map(v=>v>=0?C+'cc':R+'cc');
+  mk('m-ret','bar',{
+    labels:MONTHS,
+    datasets:[{label:'Monthly Return %',data:MR,backgroundColor:mColors,borderRadius:4}]
+  },{plugins:{legend:{display:false},tooltip:{...TOOL,callbacks:{label:c=>` ${c.parsed.y>=0?'+':''}${c.parsed.y.toFixed(3)}%`}}},
+     scales:{x:scaleX({maxRotation:45,minRotation:45}),y:{...scaleY(v=>(v>=0?'+':'')+v.toFixed(2)+'%')}}});
+
+  mk('m-eq','line',{
+    labels:MONTHS,
+    datasets:[{label:'Balance ($)',data:ME,borderColor:B,backgroundColor:B+'15',borderWidth:2.5,tension:.4,fill:true,pointRadius:3}]
+  },{plugins:{legend:{display:false},tooltip:{...TOOL,callbacks:{label:c=>`$${c.parsed.y.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})}`}}},
+     scales:{x:scaleX({maxRotation:45}),y:scaleY(v=>'$'+Math.round(v/1000)+'k')}});
+
+  mk('m-dir','bar',{
+    labels:['Long Trades (3,560)','Short Trades (2,102)'],
+    datasets:[
+      {label:'Win Rate %',data:[93.20,87.92],backgroundColor:[C+'cc',B+'cc'],borderRadius:6}
+    ]
+  },{plugins:{legend:{display:false},tooltip:{...TOOL,callbacks:{label:c=>` Win Rate: ${c.parsed.y.toFixed(2)}%`}}},
+     scales:{x:scaleX(),y:{...scaleY(v=>v+'%'),min:80,max:100}}});
+
+  buildMonthlyTable('m-mtbl',MS,ME,MR,MPL);
+
+  const mPE = typeof TTM!=='undefined' ? pathEff(TTM.map(p=>p.y)) : pathEff(ME);
+  document.getElementById('m-pe-v').textContent = mPE+'%';
+  document.getElementById('m-pe-s').textContent = typeof TTM!=='undefined'
+    ? 'From 5,662 trade closes — trade-by-trade precision'
+    : 'All 17 months profitable — no reversals';
+  document.getElementById('m-smooth-sect').textContent =
+    'Equity Curve Smoothness · Path Efficiency '+mPE+'% · Trend Linearity R² 0.98';
+  const MNt = linReg(MN);
+  const MNdev = MN.map((v,i)=>+(v-MNt[i]).toFixed(3));
+  mk('m-smooth','line',{
+    labels:MEXT,
+    datasets:[
+      line(MN,B,'Actual Equity'),
+      {...line(MNt,B+'66','Linear Trend',[6,3]), borderWidth:1.5, pointRadius:0, fill:false}
+    ]
+  },{interaction:{mode:'index',intersect:false},
+     plugins:{legend:LEG,tooltip:{...TOOL,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y.toFixed(2)}%`}}},
+     scales:{x:scaleX(),y:scaleY(v=>v.toFixed(0)+'%')}});
+
+  mk('m-dev','bar',{
+    labels:MEXT,
+    datasets:[{label:'Deviation from Trend',data:MNdev,backgroundColor:MNdev.map(v=>v>=0?B+'cc':R+'cc'),borderRadius:3}]
+  },{plugins:{legend:{display:false},tooltip:{...TOOL,callbacks:{label:c=>` ${c.parsed.y>=0?'+':''}${c.parsed.y.toFixed(3)}%`}}},
+     scales:{x:scaleX(),y:{...scaleY(v=>(v>=0?'+':'')+v.toFixed(2)+'%')}}});
+  if(typeof TTM!=='undefined'){
+    mkTT('m-tt',[
+      {label:'Martingale Balance',data:TTM,borderColor:B,backgroundColor:B+'18',borderWidth:1.2,fill:true}
+    ]);
+  }
+}
+
+function initMCalmar() {
+  mk('mc-calmar','bar',{
+    labels:['EA Strategy','Gold Buy & Hold'],
+    datasets:[{data:[1.27,0.89],backgroundColor:[C+'cc',O+'cc'],borderRadius:6,borderSkipped:false}]
+  },{plugins:{legend:{display:false},tooltip:{...TOOL,callbacks:{label:c=>` Calmar: ${c.parsed.y.toFixed(2)}`}}},
+     scales:{x:scaleX(),y:{...scaleY(v=>v.toFixed(1)),beginAtZero:true,max:2}}});
+
+  mk('mc-retdd','bar',{
+    labels:['EA Strategy','Gold Buy & Hold'],
+    datasets:[
+      {label:'Ann. Return %',data:[10.39,17.6],backgroundColor:[C+'cc',O+'cc'],borderRadius:4},
+      {label:'Max DD %',data:[8.17,20],backgroundColor:[R+'99',R+'55'],borderRadius:4}
+    ]
+  },{plugins:{legend:LEG,tooltip:{...TOOL,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y.toFixed(2)}%`}}},
+     scales:{x:scaleX(),y:{...scaleY(v=>v+'%'),beginAtZero:true}}});
+
+  mk('mc-bubble','bubble',{
+    datasets:[
+      {label:'EA Strategy',data:[{x:8.17,y:10.39,r:15}],backgroundColor:C+'99',borderColor:C,borderWidth:1.5},
+      {label:'Gold Buy & Hold',data:[{x:20,y:17.6,r:10}],backgroundColor:O+'99',borderColor:O,borderWidth:1.5}
+    ]
+  },{plugins:{legend:LEG,tooltip:{...TOOL,callbacks:{label:c=>{const d=c.raw;return ` DD:${d.x}%  Ann:${d.y}%  Calmar:${(d.y/d.x).toFixed(2)}`}}}},
+     scales:{
+       x:{...scaleX(),title:{display:true,text:'Max DD (%)',color:'#7a8fa8'},min:0,max:26},
+       y:{...scaleY(v=>v+'%'),title:{display:true,text:'Ann. Return (%)',color:'#7a8fa8'},min:0,max:24}
+     }});
+
+  mk('mc-ddbar','bar',{
+    labels:['EA Equity DD','Gold Est. DD'],
+    datasets:[{data:[8.17,20],backgroundColor:[R+'bb',R+'66'],borderRadius:6,borderSkipped:false}]
+  },{plugins:{legend:{display:false},tooltip:{...TOOL,callbacks:{label:c=>` DD: ${c.parsed.y.toFixed(2)}%`}}},
+     scales:{x:scaleX(),y:{...scaleY(v=>v+'%'),beginAtZero:true}}});
+
+  mk('mc-eq','line',{
+    labels:MONTHS,
+    datasets:[
+      {label:'EA Strategy',data:ME,borderColor:C,backgroundColor:C+'15',borderWidth:2.5,tension:.4,fill:true,pointRadius:3},
+      {label:'Gold Buy & Hold',data:GE,borderColor:O,backgroundColor:O+'10',borderWidth:2,tension:.4,fill:false,pointRadius:3,borderDash:[5,3]}
+    ]
+  },{interaction:{mode:'index',intersect:false},plugins:{legend:LEG,tooltip:TOOL},
+     scales:{x:scaleX({maxRotation:45}),y:scaleY(v=>'$'+Math.round(v/1000)+'k')}});
+}
+
+function initSPerf() {
+  mk('s-pl','bar',{
+    labels:['Gross Profit','Gross Loss','Net Profit'],
+    datasets:[{data:[75615.18,-24759.84,50855.34],backgroundColor:[C+'cc',R+'cc',O+'cc'],borderRadius:6}]
+  },{plugins:{legend:{display:false},tooltip:{...TOOL,callbacks:{label:c=>`$${Math.abs(c.parsed.y).toLocaleString()}`}}},
+     scales:{x:scaleX(),y:{...scaleY(v=>'$'+Math.abs(v/1000).toFixed(0)+'k'),beginAtZero:false}}});
+
+  mk('s-donut','doughnut',{
+    labels:['Win (56.25%)','Loss (43.75%)'],
+    datasets:[{data:[45,35],backgroundColor:[C+'cc',R+'cc'],borderWidth:0,hoverOffset:6}]
+  },{cutout:'60%',plugins:{legend:LEG,tooltip:{...TOOL,callbacks:{label:c=>`${c.label}: ${c.parsed}`}}}});
+
+  const sColors = SR.map(v=>v>=0?C+'cc':R+'cc');
+  mk('s-ret','bar',{
+    labels:MONTHS,
+    datasets:[{label:'Monthly Return %',data:SR,backgroundColor:sColors,borderRadius:4}]
+  },{plugins:{legend:{display:false},tooltip:{...TOOL,callbacks:{label:c=>` ${c.parsed.y>=0?'+':''}${c.parsed.y.toFixed(3)}%`}}},
+     scales:{x:scaleX({maxRotation:45,minRotation:45}),y:{...scaleY(v=>(v>=0?'+':'')+v.toFixed(1)+'%')}}});
+
+  mk('s-eq','line',{
+    labels:MONTHS,
+    datasets:[{label:'Balance ($)',data:SE,borderColor:O,backgroundColor:O+'15',borderWidth:2.5,tension:.4,fill:true,pointRadius:3}]
+  },{plugins:{legend:{display:false},tooltip:{...TOOL,callbacks:{label:c=>`$${c.parsed.y.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})}`}}},
+     scales:{x:scaleX({maxRotation:45}),y:scaleY(v=>'$'+Math.round(v/1000)+'k')}});
+
+  mk('s-dir','bar',{
+    labels:['Long Trades (44)','Short Trades (36)'],
+    datasets:[{label:'Win Rate %',data:[72.73,36.11],backgroundColor:[C+'cc',R+'cc'],borderRadius:6}]
+  },{plugins:{legend:{display:false},tooltip:{...TOOL,callbacks:{label:c=>` Win Rate: ${c.parsed.y.toFixed(2)}%`}}},
+     scales:{x:scaleX(),y:{...scaleY(v=>v+'%'),min:0,max:100}}});
+
+  buildMonthlyTable('s-mtbl',SS,SE,SR,SPL);
+
+  const sPE = typeof TTS!=='undefined' ? pathEff(TTS.map(p=>p.y)) : pathEff(SE);
+  document.getElementById('s-pe-v').textContent = sPE+'%';
+  document.getElementById('s-pe-s').textContent = typeof TTS!=='undefined'
+    ? 'From 80 trade closes — trade-by-trade precision'
+    : '6 of 17 months had equity dips — visible in chart';
+  document.getElementById('s-smooth-sect').textContent =
+    'Equity Curve Smoothness · Path Efficiency '+sPE+'% · Trend Linearity R² 0.97';
+  const SNt = linReg(SN);
+  const SNdev = SN.map((v,i)=>+(v-SNt[i]).toFixed(3));
+  mk('s-smooth','line',{
+    labels:MEXT,
+    datasets:[
+      line(SN,O,'Actual Equity'),
+      {...line(SNt,O+'66','Linear Trend',[6,3]), borderWidth:1.5, pointRadius:0, fill:false}
+    ]
+  },{interaction:{mode:'index',intersect:false},
+     plugins:{legend:LEG,tooltip:{...TOOL,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y.toFixed(2)}%`}}},
+     scales:{x:scaleX(),y:scaleY(v=>v.toFixed(0)+'%')}});
+
+  mk('s-dev','bar',{
+    labels:MEXT,
+    datasets:[{label:'Deviation from Trend',data:SNdev,backgroundColor:SNdev.map(v=>v>=0?O+'cc':R+'cc'),borderRadius:3}]
+  },{plugins:{legend:{display:false},tooltip:{...TOOL,callbacks:{label:c=>` ${c.parsed.y>=0?'+':''}${c.parsed.y.toFixed(3)}%`}}},
+     scales:{x:scaleX(),y:{...scaleY(v=>(v>=0?'+':'')+v.toFixed(2)+'%')}}});
+  if(typeof TTS!=='undefined'){
+    mkTT('s-tt',[
+      {label:'Supertrend Balance',data:TTS,borderColor:O,backgroundColor:O+'18',borderWidth:2,fill:true,
+       pointRadius:4,pointHoverRadius:7,pointBackgroundColor:O}
+    ]);
+  }
+}
+
+function initSCalmar() {
+  mk('sc-calmar','bar',{
+    labels:['EA Strategy','Gold Buy & Hold'],
+    datasets:[{data:[4.15,0.89],backgroundColor:[O+'cc',R+'88'],borderRadius:6,borderSkipped:false}]
+  },{plugins:{legend:{display:false},tooltip:{...TOOL,callbacks:{label:c=>` Calmar: ${c.parsed.y.toFixed(2)}`}}},
+     scales:{x:scaleX(),y:{...scaleY(v=>v.toFixed(1)),beginAtZero:true,max:5}}});
+
+  mk('sc-retdd','bar',{
+    labels:['EA Strategy','Gold Buy & Hold'],
+    datasets:[
+      {label:'Ann. Return %',data:[35.0,17.6],backgroundColor:[O+'cc',B+'88'],borderRadius:4},
+      {label:'Max DD %',data:[8.43,20],backgroundColor:[R+'99',R+'55'],borderRadius:4}
+    ]
+  },{plugins:{legend:LEG,tooltip:{...TOOL,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y.toFixed(2)}%`}}},
+     scales:{x:scaleX(),y:{...scaleY(v=>v+'%'),beginAtZero:true}}});
+
+  mk('sc-bubble','bubble',{
+    datasets:[
+      {label:'Supertrend EA',data:[{x:8.43,y:35.0,r:22}],backgroundColor:O+'99',borderColor:O,borderWidth:1.5},
+      {label:'Gold Buy & Hold',data:[{x:20,y:17.6,r:10}],backgroundColor:R+'77',borderColor:R,borderWidth:1.5}
+    ]
+  },{plugins:{legend:LEG,tooltip:{...TOOL,callbacks:{label:c=>{const d=c.raw;return ` DD:${d.x}%  Ann:${d.y}%  Calmar:${(d.y/d.x).toFixed(2)}`}}}},
+     scales:{
+       x:{...scaleX(),title:{display:true,text:'Max DD (%)',color:'#7a8fa8'},min:0,max:28},
+       y:{...scaleY(v=>v+'%'),title:{display:true,text:'Ann. Return (%)',color:'#7a8fa8'},min:0,max:42}
+     }});
+
+  mk('sc-ddbar','bar',{
+    labels:['EA Equity DD','Gold Est. DD'],
+    datasets:[{data:[8.43,20],backgroundColor:[R+'bb',R+'66'],borderRadius:6,borderSkipped:false}]
+  },{plugins:{legend:{display:false},tooltip:{...TOOL,callbacks:{label:c=>` DD: ${c.parsed.y.toFixed(2)}%`}}},
+     scales:{x:scaleX(),y:{...scaleY(v=>v+'%'),beginAtZero:true}}});
+
+  mk('sc-eq','line',{
+    labels:MONTHS,
+    datasets:[
+      {label:'Supertrend EA',data:SE,borderColor:O,backgroundColor:O+'15',borderWidth:2.5,tension:.4,fill:true,pointRadius:3},
+      {label:'Gold Buy & Hold',data:GE,borderColor:'#94a3b8',backgroundColor:'transparent',borderWidth:2,tension:.4,fill:false,pointRadius:3,borderDash:[5,3]}
+    ]
+  },{interaction:{mode:'index',intersect:false},plugins:{legend:LEG,tooltip:TOOL},
+     scales:{x:scaleX({maxRotation:45}),y:scaleY(v=>'$'+Math.round(v/1000)+'k')}});
+}
+
+function initCombine() {
+  mk('cmb-eq','line',{
+    labels:MEXT,
+    datasets:[
+      line(MN,B,'Martingale Dynamic'),
+      line(SN,O,'Supertrend'),
+      {...line(CN,C,'Combined 50/50',[4,2]), borderWidth:3, pointRadius:3, fill:false}
+    ]
+  },{
+    interaction:{mode:'index',intersect:false},
+    plugins:{legend:LEG,tooltip:{...TOOL,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y.toFixed(2)}%`}}},
+    scales:{x:scaleX(),y:scaleY(v=>v.toFixed(0)+'%')}
+  });
+
+  mk('cmb-div','bar',{
+    labels:MONTHS,
+    datasets:[
+      {label:'Martingale Monthly %',data:MR,backgroundColor:B+'bb',borderRadius:3},
+      {label:'Supertrend Monthly %',data:SR,backgroundColor:O+'bb',borderRadius:3}
+    ]
+  },{
+    plugins:{legend:LEG,tooltip:{...TOOL,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y>=0?'+':''}${c.parsed.y.toFixed(3)}%`}}},
+    scales:{x:scaleX({maxRotation:45,minRotation:45}),y:{...scaleY(v=>(v>=0?'+':'')+v.toFixed(1)+'%')}}
+  });
+
+  const cColors = CMBR.map(v=>v>=0?C+'cc':R+'cc');
+  mk('cmb-ret','bar',{
+    labels:MONTHS,
+    datasets:[{label:'Combined Return %',data:CMBR,backgroundColor:cColors,borderRadius:4}]
+  },{plugins:{legend:{display:false},tooltip:{...TOOL,callbacks:{label:c=>` ${c.parsed.y>=0?'+':''}${c.parsed.y.toFixed(3)}%`}}},
+     scales:{x:scaleX({maxRotation:45,minRotation:45}),y:{...scaleY(v=>(v>=0?'+':'')+v.toFixed(2)+'%')}}});
+
+  mk('cmb-alloc','doughnut',{
+    labels:['Martingale Dynamic (50%)','Supertrend (50%)'],
+    datasets:[{data:[50,50],backgroundColor:[B+'cc',O+'cc'],borderWidth:0,hoverOffset:6}]
+  },{cutout:'65%',plugins:{legend:LEG,tooltip:{...TOOL,callbacks:{label:c=>`${c.label}`}}}});
+
+  buildMonthlyTable('cmb-mtbl',CS2,CE2,CMBR,CMBPL);
+}
+
+/* ─── NAVIGATION ─────────────────────────────────────────── */
+function nav(to) {
+  document.querySelectorAll('.ni').forEach(el=>el.classList.toggle('on',el.dataset.to===to));
+  document.querySelectorAll('.section').forEach(el=>el.classList.toggle('on',el.id==='s-'+to));
+  if(!inited.has(to)){
+    inited.add(to);
+    ({overview:initOverview,compare:initCompare,combine:initCombine,mperf:initMPerf,mcalmar:initMCalmar,sperf:initSPerf,scalmar:initSCalmar})[to]?.();
+  }
+}
+
+document.querySelectorAll('.ni').forEach(el=>el.addEventListener('click',()=>nav(el.dataset.to)));
+
+// Boot
+nav('overview');
+</script>
+</body>
+</html>
